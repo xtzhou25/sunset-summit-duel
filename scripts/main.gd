@@ -493,8 +493,13 @@ func show_menu() -> void:
 	playing=false; paused=false; clear_inputs(); hud.show_menu(); status_text="选择角色，开启演出"
 	sim.reset(selected,opponent_selected); brain.reset(); round_delay=0; hitstop=0; clear_feedback(); layout_camera()
 
+func sync_web_audio_mute() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.duelSetMuted?.(%s)" % str(muted))
+
 func toggle_mute() -> void:
 	muted=not muted
+	sync_web_audio_mute()
 	hud.set_muted(muted)
 	audio_pool.configure(combat_gain,voice_gain,0.5,muted)
 	save_feedback_preferences()
@@ -525,6 +530,7 @@ func load_feedback_preferences() -> void:
 		voice_gain=clampf(float(cfg.get_value("feedback","voice",1.0)),0,1)
 		shake_enabled=bool(cfg.get_value("feedback","shake",true))
 		muted=bool(cfg.get_value("feedback","muted",false))
+	sync_web_audio_mute()
 	audio_pool.configure(combat_gain,voice_gain,0.5,muted)
 	hud.set_feedback_settings(combat_gain,voice_gain,shake_enabled); hud.set_muted(muted)
 

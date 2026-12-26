@@ -29,7 +29,7 @@
   score();
   document.body.classList.toggle('play',!!(active()&&!S.overlay&&S.touch));
   canvas.setAttribute('aria-label',S.overlay?({help:'操作说明',pause:'暂停',book:'应援图鉴',music:'对战唱片 · '+Music.tracks[S.disc].name+'，回车试听，上下换曲，左右音量'}[S.overlay])+'，Esc 返回':
-     S.phase==='menu'?'决战日不落之巅。A D 选择，Tab 换边，回车对战。按 N 进入局域网，H 查看操作，V 试听对战音乐。':
+     S.phase==='menu'?'决战日不落之巅 '+Duel.version+'。A D 选择，Tab 换边，回车对战。按 N 进入局域网，H 查看操作，V 试听对战音乐。':
      S.phase==='result'?'比赛结束。回车继续，Esc 返回选角。':
      (S.net?'局域网 '+(S.net.side?'客机':'房主')+' · ':'')+cast[S.next[0]].name+' 对阵 '+cast[S.next[1]].name+'，Esc 暂停');
  }
@@ -43,6 +43,9 @@
   for(const k in stats)stats[k]=['best','maxChain'].includes(k)?Math.max(stats[k],n[k]):stats[k]+n[k];
  }
  function round(skip=false){
+  // Only solo CPU rounds draw independently. Never overwrite the manual stage
+  // used by practice, local versus, the tour and the room host.
+  S.arena=S.mode===0?rand(3):(S.stage+S.leg)%3;
   S.game=Duel.make(S.next[0],S.next[1],{practice:S.mode===3,seed:rand(0x7fffffff),level:S.level});
   if(S.mode===3&&S.next[0]===2){S.game.p[0].x=465;S.game.p[1].x=815}
   S.grey=[100,100];S.wait=[0,0];S.fx=[];S.shake=S.light=S.encore=0;
@@ -52,7 +55,7 @@
  function commence(){
   S.round=1;S.wins=[0,0];S.totals=[total(),total()];
   if(S.mode===1)S.next[1]=S.tour[S.leg];
-  S.arena=(S.stage+S.leg)%3;round();FX.play('go')
+  round();FX.play('go')
  }
  // In LAN only the host advances Duel. The guest streams its local controls and
  // renders authoritative tick snapshots, including every one-shot hit event.
@@ -133,7 +136,7 @@
   random(){
    const pool=cast.map((_,i)=>i).filter(i=>!S.next.includes(i));S.next[1]=pool[rand(pool.length)];blink(S.next[1])
   },
-  stage(d){S.stage=wrap(S.stage+d,3);blink(S.stage)},
+  stage(d){if(S.mode===0)return;S.stage=wrap(S.stage+d,3);blink(S.stage)},
   setting(d){if(S.mode===2)return;const field=S.mode===3?'dummy':'level';S[field]=wrap(S[field]+d,3);blink(S[field])},
   train(){S.mode=3;S.side=0;S.dummy=0;S.boxes=false;F.pick(S.page);F.start()},
   look(){S.sweets=!S.sweets;blink(S.page)},
@@ -268,9 +271,9 @@
   paint=true
  });
  window.addEventListener('keyup',e=>keys.delete(e.code));
- function blur(){blurred=true;score();release();if(S.net){client?.sendInput({m:0});return}if(active()&&!S.overlay)F.pause()}
+ function blur(){blurred=true;FX.focus(false);score();release();if(S.net){client?.sendInput({m:0});return}if(active()&&!S.overlay)F.pause()}
  window.addEventListener('blur',blur);
- function focus(){blurred=false;score()}
+ function focus(){if(document.hidden)return;blurred=false;FX.focus(true);score()}
  window.addEventListener('focus',focus);
  window.addEventListener('pagehide',blur);
  window.addEventListener('pageshow',focus);

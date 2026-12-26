@@ -1,18 +1,46 @@
 'use strict';
 // Effects and music share one gesture-unlocked Web Audio context, with separate gain stages.
 const FX=(()=>{
- let ctx,out,noise,enabled=true;
- function arm(){
+ let ctx,out,noise,meow,enabled=true,foreground=true;
+ function arm(gesture=true){
+  if(!enabled||!foreground||document.hidden)return;
   try{
+   const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+   GamePlayback.request(gesture);
    if(!ctx){
-    const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
     ctx=new C();out=ctx.createGain();out.gain.value=.38;out.connect(ctx.destination);
     noise=ctx.createBuffer(1,ctx.sampleRate*.55,ctx.sampleRate);let arr=noise.getChannelData(0);
-    for(let i=0;i<arr.length;i++)arr[i]=Math.random()*2-1
+    for(let i=0;i<arr.length;i++)arr[i]=Math.random()*2-1;
+    // Decode once, off the combat path. Never play a late cue after a missed shot.
+    decodeGameSound(ctx,'meow','wav').then(b=>{meow=b}).catch(()=>{})
    }
    if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().catch(()=>{});
    Music.attach(ctx);
-  }catch{}
+  }catch{if(!ctx)GamePlayback.release()}
+ }
+ function update(){
+  if(out)out.gain.value=enabled&&foreground ? .38 : 0;
+  if(!enabled||!foreground)GamePlayback.release()
+ }
+ function mute(muted){
+  const wasMuted=!enabled;
+  enabled=!muted;update();
+  if(wasMuted&&enabled)arm()
+ }
+ function focus(active){
+  foreground=active;update();
+  if(active&&ctx)arm(false)
+ }
+ function voice(pan){
+  const node=ctx.createBufferSource(),level=ctx.createGain();
+  node.buffer=meow;level.gain.value=.89;
+  let speaker;
+  node.connect(level);
+  if(ctx.createStereoPanner){
+   speaker=ctx.createStereoPanner();speaker.pan.value=pan*.75;level.connect(speaker);speaker.connect(out)
+  }else level.connect(out);
+  node.onended=()=>{node.disconnect();level.disconnect();speaker?.disconnect()};
+  node.start(ctx.currentTime)
  }
  function pulse(from,to,len,vol,delay=0,shape='square',pan=0){
   if(!enabled||!ctx||ctx.state!=='running')return;
@@ -27,7 +55,7 @@ const FX=(()=>{
   o.start(t);o.stop(t+len+.005)
  }
  function play(type,id=0,x=640){
-  if(!enabled||!ctx)return;
+  if(!enabled||!foreground||document.hidden||!ctx||ctx.state!=='running')return;
   Music.duck(type,id);
   const pan=(x/640-1)*.52;
   const noise=(a,b,l,v,d=0)=>pulse(a,b,l,v,d,'noise',pan),tone=(a,b,l,v=.16,d=0,s='square')=>pulse(a,b,l,v,d,s,pan);
@@ -48,7 +76,11 @@ const FX=(()=>{
     tone(strong?260:370,43,strong?.29:.19,.8,0,'triangle');tone(164,45,.12,strong?.23:.13,.018);
     if(strong)noise(950,120,.31,.84,.036);break}
    case 'fire':
-    if(id===0){tone(570,965,.12,.19,0,'triangle');tone(870,267,.28,.2,.088,'sawtooth')}
+    if(id===0){
+     if(meow){
+      voice(pan);tone(820,1610,.095,.09,0,'triangle');tone(1670,2280,.09,.055,.055,'square')
+     }else{tone(570,965,.12,.19,0,'triangle');tone(870,267,.28,.2,.088,'sawtooth')}
+    }
     if(id===1){tone(404,1660,.28,.23,0,'triangle');tone(630,2300,.19,.12,.09)}
     if(id===3){tone(220,750,.17,.3,.02,'sine');tone(360,1240,.16,.26,.12,'sine')}
     if(id===4){tone(1310,165,.5,.26,0,'triangle');noise(2200,560,.5,.26)}
@@ -60,5 +92,5 @@ const FX=(()=>{
    case 'win':for(let i=0;i<6;i++)noise(680+i*290,6500,.48,.46,i*.119);tone(420,1460,.42,.14,0,'triangle');break;
   }
  }
- return {arm,play,mute(v){enabled=!v;if(out)out.gain.value=enabled?.38:0}}
+ return {arm,play,mute,focus}
 })();

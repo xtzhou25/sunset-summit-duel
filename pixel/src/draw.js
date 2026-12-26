@@ -143,8 +143,9 @@ const Art=(function(){
    let x=640+dir*244;pixStar(x,57-dir*6,15,gold);pixStar(x+dir*24,37-dir*7,8,pink);
    fill(x+dir*37,59-dir*6,5,5,paper)
   }
-  spaced('SUNSET SUMMIT',524,109,18,paper,3);
-  fill(630,108,22,2,pink);label('像素安可',706,109,19,gold,'center',null,0,true)
+  spaced('SUNSET SUMMIT',543,109,18,paper,3);
+  fill(645,108,22,2,pink);label('像素安可',720,109,19,gold,'center',null,0,true);
+  plate(773,98,48,23,gold,5);label(Duel.version,797,109,19,ink,'center',null,0,true)
  }
  function menu(){
   menuBg();logo();
@@ -214,11 +215,16 @@ const Art=(function(){
   label(S.touch?'点选头像  /  轻触开始':'A D 选择    TAB 换边    ENTER 开始',640,601,18,'#e8daff');
   fill(0,633,W,87,'#140d29');fill(0,631,W,3,'#684881');fill(0,636,W,2,'#38224d');
   // The status bar doubles as stage, rules and opponent selectors.
-  let controls=[['stage',55,375,'舞台',screens[S.stage],F.stage],['level',469,328,S.mode===2?'规则':S.mode===3?'陪练':'难度',S.mode===2?'三局两胜':S.mode===3?['站立','防御','反击'][S.dummy]:diff[S.level],F.setting]];
+  let controls=[['stage',55,375,'舞台',S.mode===0?'每局随机':screens[S.stage],F.stage],['level',469,328,S.mode===2?'规则':S.mode===3?'陪练':'难度',S.mode===2?'三局两胜':S.mode===3?['站立','防御','反击'][S.dummy]:diff[S.level],F.setting]];
   for(const [key,x,w,title,val,action] of controls){
-    const locked=S.mode===2&&key==='level',hot=!locked&&region(key,x,650,w,57,()=>action(1));
+    const randomStage=S.mode===0&&key==='stage';
+    const locked=randomStage||(S.mode===2&&key==='level'),hot=!locked&&region(key,x,650,w,57,()=>action(1));
     if(!locked)region(key+'Prev',x,650,62,56,()=>action(-1));
     if(!locked){chevron(x+24,678,-1,hot?gold:dim);chevron(x+w-23,678,1,hot?gold:dim)}
+    if(randomStage){
+     plate(x+140,665,26,26,gold,5);
+     for(const [dx,dy] of [[0,0],[12,0],[6,6],[0,12],[12,12]])fill(x+145+dx,670+dy,4,4,ink)
+    }
     label(title,x+53,677,21,dim,'left');label(val,x+w*.61,677,24,hot?gold:paper,'center',null,0,true)
   }
   fill(451,659,2,36,'#50386a');fill(823,659,2,36,'#50386a');
@@ -482,7 +488,7 @@ const Art=(function(){
   if(S.phase==='count'){
    let seconds=S.age,stageTitle=S.mode===1?'巡演  '+(S.leg+1)+' / 4    '+screens[S.arena]:screens[S.arena];
    if(seconds<55){
-    if(S.round===1&&S.music&&!S.mute){
+    if((S.round===1||S.mode===0)&&S.music&&!S.mute){
      const t=Music.tracks[S.fixed>=0?S.fixed:S.arena],y=S.net||S.mode===1?350:321;
      plate(530,y-21,220,42,'#1a102fe6');ico('music',560,y,t.color);label(t.name,658,y,23,paper,'center',ink,3)
     }

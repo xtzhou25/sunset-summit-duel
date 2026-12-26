@@ -7,6 +7,8 @@ async function main(){
  const {S,F,ev,key,tick,window,document,app}=await host({html:process.argv[2]||null});
  const tap=k=>{ev('keydown',k);ev('keyup',k)};
  const seq=()=>['KeyJ','KeyJ','KeyL'].forEach(tap);
+ assert.equal(app.Duel.version,'2.0');
+ assert.ok(document.getElementById('arena')['aria-label'].includes(app.Duel.version));
  assert.deepEqual(app.Duel.cast.map(c=>[c.name,c.en,c.skill]),[
   ['小因','YORU','喵波'],['小鱼','NAYU','爱心波'],['小七','KANA','心动投'],
   ['小桃','MOSAKI','桃子波'],['小哈','HANAMI','蛋糕召唤']]);
@@ -37,7 +39,34 @@ async function main(){
  tick(35);key('Digit5');assert.equal(S.game.p[1].act,'cast');yes('local 2P independent movement, simultaneous jabs, 2P skill');
  F.home();F.mode(2);F.start();tick(85+3600);assert.equal(S.phase,'finish');assert.equal(S.game.winner,-1);tick(126);assert.equal(S.round,2);assert.deepEqual(S.wins,[0,0]);
  yes('time-out tie gives a replay');
- F.home();F.mode(0);F.start();tick(10000);assert.equal(S.phase,'result');assert.equal(S.wins[1],2);
+ // Control the instant of each draw, then let the real clock, judgement and rematch run.
+ const randomRound=(roll,stage,begin)=>{
+  const rng=Math.random;
+  try{Math.random=()=>roll;begin()}finally{Math.random=rng}
+  assert.equal(S.phase,'count');assert.equal(S.arena,stage);
+  assert.equal(app.Music.info().id,S.fixed<0?stage:S.fixed)
+ };
+ const endRound=loser=>{
+  key('Enter');assert.equal(S.phase,'fight');S.game.clock=1;
+  if(loser!==null)S.game.p[loser].life=93;
+  tick();assert.equal(S.phase,'finish');assert.equal(S.game.winner,loser===null?-1:1-loser);
+  tick(124)
+ };
+ F.home();F.mode(2);F.stage(1);assert.equal(S.stage,1);
+ F.mode(0);key('KeyE');key('KeyQ');assert.equal(S.stage,1);
+ randomRound(.05,0,()=>F.start());key('Escape');tick(5);assert.equal(S.arena,0);key('Escape');
+ endRound(1);randomRound(.51,1,()=>tick());assert.deepEqual(S.wins,[1,0]);
+ endRound(0);randomRound(.92,2,()=>tick());assert.deepEqual(S.wins,[1,1]);
+ endRound(null);randomRound(.85,2,()=>tick());assert.deepEqual(S.wins,[1,1]);
+ endRound(1);tick();assert.equal(S.phase,'result');
+ randomRound(.15,0,()=>key('Enter'));assert.deepEqual(S.wins,[0,0]);
+ S.disc=1;F.pin();randomRound(.77,2,()=>F.retry());assert.equal(app.Music.info().id,1);
+ F.follow();assert.equal(app.Music.info().id,2);
+ F.home();F.mode(3);F.start();assert.equal(S.arena,1);F.retry();assert.equal(S.arena,1);
+ F.home();F.mode(2);F.start();endRound(0);tick();assert.equal(S.arena,1);
+ F.home();F.stage(-1);assert.equal(S.stage,0);
+ yes('solo draws in rounds 1 to 3, draws on a tie or rematch, repeats, pin and manual-stage isolation');
+ F.mode(0);F.start();tick(10000);assert.equal(S.phase,'result');assert.equal(S.wins[1],2);
  key('Enter');assert.equal(S.phase,'count');assert.deepEqual(S.wins,[0,0]);yes('solo CPU win, result and rematch');
  F.home();F.mode(1);F.pick(0);F.setting(-1);F.start();
  let tour=S.tour.slice();assert.equal(new Set([...tour,S.next[0]]).size,5);

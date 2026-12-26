@@ -309,6 +309,6 @@ const Duel=(()=>{
   if(f.walking)return ['walk',Math.floor(f.stride)%8];
   return ['idle',Math.floor((t+f.i*14)/7)%8]
  }
- return {W,H,FLOOR,LEFT,RIGHT,LIMIT,CD,DIST,cast,attackNames,moves,make,step,bot,hitbox,hurtbox,pose,clamp,neutral};
+ return {version:'2.0',W,H,FLOOR,LEFT,RIGHT,LIMIT,CD,DIST,cast,attackNames,moves,make,step,bot,hitbox,hurtbox,pose,clamp,neutral};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Duel;

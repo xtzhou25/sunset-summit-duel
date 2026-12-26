@@ -3,13 +3,14 @@
 // Optionally pass the single-file HTML to check the embedded MP3 payloads as well.
 const assert=require('node:assert/strict'),host=require('./host.cjs'),fs=require('node:fs'),path=require('node:path');
 const songs=[0,1,2].map(i=>fs.readFileSync(path.join(__dirname,'../assets/track'+i+'.mp3')));
+const meow=fs.readFileSync(path.join(__dirname,'../assets/meow.wav'));
 const lengths=[60,60,3141818/48000];
 const next=()=>new Promise(r=>setImmediate(r));
 const approx=(n,target)=>assert.ok(Math.abs(n-target)<.00001,n+' vs '+target);
 let count=0;
 function pass(s){count++;console.log('OK '+s)}
 function sound({hold=false,padding=false}={}){
- const m={plays:[],ramps:[],fetches:[],decoded:[],requests:[],padding,error:false};
+ const m={voices:[],voiceDecodes:0,voiceFetch:0,resumes:0,plays:[],ramps:[],fetches:[],decoded:[],requests:[],padding,error:false};
  class Param{
   constructor(){this.value=1}
   cancelScheduledValues(){}
@@ -21,17 +22,22 @@ function sound({hold=false,padding=false}={}){
  class Node {
   constructor(){this.gain=new Param;this.frequency=new Param;this.Q={};this.pan={}}
   connect(){} disconnect(){}
-  start(t,offset){if(this.loop){m.plays.push(this);this.at=t;this.offset=offset}}
+  start(t,offset){if(this.buffer?.voice)m.voices.push(this);if(this.loop){m.plays.push(this);this.at=t;this.offset=offset}}
   stop(t){this.stopped=t}
  }
  class Context{
-  constructor(){this.currentTime=0;this.sampleRate=48000;this.destination={};this.state='suspended';m.ctx=this}
-  resume(){this.state='running';return Promise.resolve()}
+  constructor(){m.sessionAtOpen=m.audio.navigator?.audioSession?.type;this.currentTime=0;this.sampleRate=48000;this.destination={};this.state='suspended';m.ctx=this}
+  resume(){m.resumes++;this.state='running';return Promise.resolve()}
   createGain(){return new Node} createBufferSource(){return new Node}
   createOscillator(){return new Node} createStereoPanner(){return new Node}
   createBiquadFilter(){return new Node}
   createBuffer(c,n){return {getChannelData(){return new Float32Array(n)}}}
   decodeAudioData(bytes,ok,fail){
+   if(meow.equals(Buffer.from(bytes))){
+    m.voiceDecodes++;
+    if(m.noVoice)fail(Error('mock WAV error'));else ok({voice:true,duration:.479625});
+    return
+   }
    const index=songs.findIndex(buf=>buf.equals(Buffer.from(bytes)));
    assert.ok(index>=0,'unexpected music data');
    m.decoded.push(index);
@@ -41,6 +47,9 @@ function sound({hold=false,padding=false}={}){
  }
  m.audio={AudioContext:Context,async fetch(file,opts){
   assert.equal(opts.credentials,'omit');
+  if(file==='assets/meow.wav'){
+   m.voiceFetch++;return {ok:true,async arrayBuffer(){return Uint8Array.from(meow).buffer}}
+  }
   const i=Number(file.match(/track([012])\.mp3$/)[1]);
   m.fetches.push(i);
   const b=songs[i];return {ok:true,async arrayBuffer(){return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)}}
@@ -53,7 +62,7 @@ function storage(){const map=new Map();return {getItem(k){return map.get(k)},set
  const m=sound(),prefs=storage(),h=await host({html,audio:m.audio,storage:prefs});
  const {S,F,app,key}=h,info=()=>app.Music.info();
  assert.equal(m.ctx,undefined);assert.deepEqual(m.fetches,[]);
- key('KeyE');assert.equal(S.stage,1);assert.equal(m.plays.length,0);
+ F.mode(2);key('KeyE');assert.equal(S.stage,1);assert.equal(m.plays.length,0);
  key('Enter');await next();
  assert.equal(info().id,1);assert.equal(info().state,'playing');
  assert.deepEqual(m.decoded,[1]);assert.deepEqual(m.fetches,html?[]:[1]);
@@ -84,7 +93,7 @@ function storage(){const map=new Map();return {getItem(k){return map.get(k)},set
  F.home();
  const other=sound({padding:true}),j=await host({html,audio:other.audio,storage:prefs});
  assert.equal(j.S.fixed,0);assert.equal(j.S.music,2);
- j.key('KeyE');j.key('KeyE');j.key('Enter');await next();assert.equal(j.app.Music.info().id,0);
+ j.F.mode(3);j.key('KeyE');j.key('KeyE');j.key('Enter');await next();assert.equal(j.app.Music.info().id,0);
  approx(other.plays[0].loopStart,.24+1105/48000);
  j.F.home();j.F.follow();j.F.start();await next();assert.equal(j.app.Music.info().id,2);
  pass('pin, volume, storage, untrimmed MP3 decoder and automatic stage mode');
@@ -110,8 +119,103 @@ function storage(){const map=new Map();return {getItem(k){return map.get(k)},set
  assert.equal(opened.app.Music.info().state,'playing');assert.deepEqual(share.decoded,[2]);assert.equal(opened.S.fixed,-1);
  opened.key('Escape');assert.equal(opened.S.overlay,null);assert.equal(opened.S.phase,'menu');
  pass('shared track opens silently, first gesture plays just that track without pinning it');
+ const phone=sound(),session={type:'auto'},store=storage();let created=0;
+ phone.audio.navigator={userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',audioSession:session};
+ phone.audio.Audio=class{constructor(){created++}};
+ const ios=await host({audio:phone.audio,mobile:true,html,storage:store});
+ assert.equal(session.type,'auto');assert.equal(phone.ctx,undefined);
+ ios.point('pointerdown',1,1);ios.point('pointerup',1,1);await next();
+ assert.equal(phone.sessionAtOpen,'playback');assert.equal(created,0);
+ assert.equal(phone.voiceFetch,html?0:1);assert.equal(phone.voiceDecodes,1);
+ ios.key('KeyM');assert.equal(session.type,'auto');
+ const muted=sound();muted.audio.navigator=phone.audio.navigator;
+ const reload=await host({audio:muted.audio,storage:store});
+ reload.key('KeyV');assert.equal(session.type,'auto');assert.equal(muted.ctx,undefined);
+ ios.key('KeyM');assert.equal(session.type,'playback');
+ ios.key('KeyV');await next();assert.equal(ios.app.Music.info().state,'playing');
+ ios.window.events.pagehide();assert.equal(session.type,'auto');assert.equal(ios.app.Music.info().state,'paused');
+ phone.ctx.state='interrupted';ios.window.events.pageshow();
+ assert.equal(session.type,'playback');assert.equal(phone.resumes,2);assert.equal(ios.app.Music.info().state,'playing');
+ ios.document.hidden=true;ios.document.events.visibilitychange();ios.window.events.focus();assert.equal(session.type,'auto');
+ ios.document.hidden=false;ios.document.events.visibilitychange();assert.equal(session.type,'playback');
+ session.type='ambient';ios.key('Escape');assert.equal(session.type,'playback');
+ ios.window.events.blur();assert.equal(session.type,'ambient');ios.window.events.focus();assert.equal(session.type,'playback');
+ pass('iOS media category before Web Audio, stored mute, interruptions, page cache and focus restore');
+ const legacy=sound(),carriers=[];
+ legacy.audio.navigator={userAgent:'Mozilla/5.0 (Macintosh)',platform:'MacIntel',maxTouchPoints:5};
+ legacy.audio.Audio=class{
+  constructor(){carriers.push(this);this.paused=true;this.tries=0}
+  play(){if(++this.tries===1)return Promise.reject(Error('requires touch-up'));this.paused=false;return Promise.resolve()}
+  pause(){this.paused=true}
+ };
+ const old=await host({mobile:true,audio:legacy.audio});assert.equal(carriers.length,0);
+ old.point('pointerdown',0,0);await next();old.point('pointerup',0,0);await next();
+ assert.equal(carriers.length,1);const el=carriers[0];
+ assert.equal(el.paused,false);assert.equal(el.loop,true);assert.equal(el.tries,2);
+ const pcm=Buffer.from(el.src.split(',')[1],'base64');
+ assert.equal(pcm.toString('ascii',0,4),'RIFF');assert.equal(pcm.readUInt32LE(4),pcm.length-8);
+ assert.equal(pcm.readUInt32LE(40),8000);assert.ok(pcm.subarray(44).every(v=>v===128));
+ old.key('KeyM');assert.equal(el.paused,true);old.key('KeyM');assert.equal(el.paused,false);
+ old.window.events.pagehide();assert.equal(el.paused,true);old.window.events.pageshow();assert.equal(el.paused,true);
+ old.key('KeyV');assert.equal(el.paused,false);old.window.events.blur();assert.equal(el.paused,true);
+ pass('legacy iPad fallback is local, silent, retries on touch-up and releases on mute or exit');
+ const broken=sound();broken.audio.navigator={userAgent:'iPhone',audioSession:{get type(){return 'auto'},set type(v){throw Error('denied')}}};
+ const denied=await host({audio:broken.audio});denied.key('KeyV');await next();
+ assert.equal(denied.app.Music.info().state,'playing');
+ const desk=sound();desk.audio.navigator={userAgent:'Macintosh',platform:'MacIntel',maxTouchPoints:0,audioSession:{type:'auto'}};
+ const desktop=await host({audio:desk.audio});desktop.key('KeyV');await next();assert.equal(desk.audio.navigator.audioSession.type,'auto');
+ pass('unsupported session does not break playback, desktop audio routing unchanged');
+ ios.F.mode(3);ios.F.pick(0);ios.F.start();ios.tick(92);await next();
+ assert.equal(ios.S.game.p[0].id,0);ios.key('KeyO');ios.tick(17);assert.equal(phone.voices.length,0);
+ ios.tick();assert.equal(phone.voices.length,1);assert.equal(ios.S.game.shots[0].id,0);
+ ios.tick(55);ios.key('KeyO');ios.tick(30);assert.equal(phone.voices.length,1);
+ ios.S.game.p[0].pop=100;ios.key('KeyO');ios.tick(46);
+ assert.equal(phone.voices.length,2);assert.equal(phone.voiceDecodes,1);
+ for(let i=1;i<=4;i++)ios.app.FX.play('fire',i);
+ ios.key('KeyM');ios.app.FX.play('fire',0);ios.key('KeyM');
+ ios.window.events.blur();ios.app.FX.play('fire',0);ios.window.events.focus();
+ assert.equal(phone.voices.length,2);assert.equal(created,0);
+ pass('one meow per normal or boosted Yoru projectile, never on cooldown, mute, blur or other fighters');
+ const cut=sound(),versus=await host({audio:cut.audio,html});versus.F.mode(2);versus.F.pick(0);versus.key('Enter');versus.tick(92);await next();
+ versus.S.game.p[0].x=540;versus.S.game.p[1].x=690;
+ versus.key('KeyO');versus.key('Digit1');versus.tick(40);
+ assert.ok(versus.S.game.p[0].life<100);assert.equal(cut.voices.length,0);
+ const badCue=sound();badCue.noVoice=true;
+ const failedCue=await host({audio:badCue.audio,html});failedCue.key('Enter');await next();failedCue.app.FX.play('fire',0);
+ assert.equal(failedCue.app.Music.info().state,'playing');assert.equal(badCue.voices.length,0);
+ pass('interrupted cast makes no meow, decoder failure preserves music and synth fallback');
+ // Exercise the classic entry with its saved Godot preference and the same iOS logic.
+ const shellEvents={},classicSession={type:'auto'},register=(name,fn)=>{shellEvents[name]=fn};
+ const shell={navigator:{platform:'iPhone',audioSession:classicSession},addEventListener:register};
+ const doc={hidden:false,addEventListener:register,getElementById:id=>{assert.equal(id,'canvas');return {addEventListener:register}}};
+ Function('window','document',fs.readFileSync(path.resolve(__dirname,'../src/playback.js'),'utf8')+'\nGamePlayback.bindClassic()')(shell,doc);
+ shell.duelSetMuted(true);shellEvents.pointerup({});assert.equal(classicSession.type,'auto');
+ shell.duelSetMuted(false);assert.equal(classicSession.type,'playback');
+ shellEvents.pagehide();assert.equal(classicSession.type,'auto');
+ shellEvents.pageshow();assert.equal(classicSession.type,'playback');
+ shell.duelSetMuted(true);shellEvents.keydown({});assert.equal(classicSession.type,'auto');
+ pass('classic canvas gestures, saved mute, returning from background and unmuting');
+ // Drive the real snapshot consumer. A replayed packet must not replay its voice cue.
+ const remote=sound(),guest=await host({audio:remote.audio,html});
+ let dispatch;
+ guest.app.LanUI.open=listen=>{dispatch=listen;return {resetInput(){},sendInput(){}}};
+ guest.key('KeyN');await next();
+ dispatch('begin',{side:1,ids:[0,4],stage:0,names:['A','B']});await next();
+ const emitter=sound(),a=await host({audio:emitter.audio});
+ a.F.mode(2);a.F.pick(0);a.F.side(1);a.F.pick(4);a.key('Enter');await next();a.tick(92);
+ a.key('KeyO');a.tick(18);
+ const snapshot=a.app.NetFrames.pack(a.S,10,a.S.game.events);
+ dispatch('frame',snapshot);dispatch('frame',snapshot);
+ assert.equal(emitter.voices.length,1);assert.equal(remote.voices.length,1);
+ dispatch('frame',a.app.NetFrames.pack(a.S,11,[{type:'fire',i:1,x:840,y:121}]));
+ assert.equal(remote.voices.length,1);
+ guest.key('KeyM');dispatch('frame',a.app.NetFrames.pack(a.S,12,a.S.game.events));
+ assert.equal(remote.voices.length,1);assert.equal(a.S.mute,false);
+ pass('LAN host and guest hear one matching meow, repeated snapshots and local mute stay silent');
  if(html){
   const local=sound(),c=await host({html,paint:true,audio:local.audio,mobile:true});
+  c.image();assert.ok(!c.S.items.some(b=>b.name==='stage'||b.name==='stagePrev'));
+  c.click('mode3');c.click('stage');assert.equal(c.S.stage,1);c.click('stagePrev');assert.equal(c.S.stage,0);c.click('mode0');
   c.click('music');await next();assert.equal(c.S.overlay,'music');
   for(let i of [1,2,0]){
    c.click('disc'+i);await next();assert.equal(c.app.Music.info().id,i);assert.equal(c.app.Music.info().state,'playing')

@@ -1,4 +1,5 @@
 """Combine the classic export and the pixel game for the flat, versioned COS release."""
+import base64
 import json
 import re
 import shutil
@@ -40,7 +41,7 @@ window.EDITION_PICKER = edition => {
   scripts.forEach(s => s.remove());
   document.body.replaceChildren(fragment);
   if (classic) {
-    document.title = '决战日不落之巅 · 经典 3D 版';
+    document.title = '决战日不落之巅 2.0 · 经典 3D 版';
     document.getElementById('edition-pixel').onclick = () => location.assign(window.EDITION_PICKER('pixel'));
   }
   for (const item of scripts) {
@@ -93,7 +94,7 @@ def mobile_launch(pixel, out):
         shutil.copyfile(pixel / "assets" / name, out / name)
     manifest = {
         "id": game_url, "scope": game_url, "start_url": game_url,
-        "name": "决战日不落之巅 · 像素安可", "short_name": "日不落之巅",
+        "name": "决战日不落之巅 2.0 · 像素安可", "short_name": "日不落之巅",
         "display": "fullscreen", "orientation": "landscape", "lang": "zh-Hans",
         "theme_color": "#180f2f", "background_color": "#120c26",
         "icons": [{"src": "icon%d.png" % size, "sizes": "%dx%d" % (size, size),
@@ -117,7 +118,12 @@ def integrate_pixel(pixel, out):
     anchor = '<button id="page-landscape-button"'
     if classic.count(anchor) != 1 or '<script src="index.js">' not in classic:
         raise ValueError("Classic web shell has changed")
-    classic = SWITCH_STYLE + classic.replace(
+    # Install the iOS audio handler before Godot starts its web audio driver.
+    ios = (pixel / "src/playback.js").read_text(encoding="utf-8")
+    if "</script" in ios.lower():
+        raise ValueError("Unsafe inline script terminator")
+    playback = "<script>\n" + ios + "\nGamePlayback.bindClassic();\n</script>\n"
+    classic = SWITCH_STYLE + playback + classic.replace(
         anchor, '<button id="edition-pixel" type="button">像素版</button>\n    ' + anchor, 1
     )
     source = (pixel / "index.html").read_text(encoding="utf-8")
@@ -129,6 +135,9 @@ def integrate_pixel(pixel, out):
         target = "px-" + name
         names[name.split(".")[0]] = target
         shutil.copyfile(pixel / "assets" / name, out / target)
+    # Keep the small, time-critical voice cue with the game. No first-shot network stall.
+    cue = (pixel / "assets/meow.wav").read_bytes()
+    names["meow"] = "data:audio/wav;base64," + base64.b64encode(cue).decode("ascii")
     js = ["'use strict'", "window.BUNDLE=" + json.dumps(names)]
     js.extend((pixel / name).read_text(encoding="utf-8") for name in files)
     (out / "pixel.js").write_text("\n;\n".join(js) + "\n", encoding="utf-8")

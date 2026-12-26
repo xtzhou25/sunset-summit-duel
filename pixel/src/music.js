@@ -3,6 +3,22 @@
 // Each web edit contains audio from both sides of the seam (the last
 // 240 ms before the start and the first 240 ms after the end). Playback is always
 // inside that region so neither encoder padding nor a JS timer enters the rhythm.
+// The meow cue and the stage loops use the same decoder in the site and the offline game.
+async function decodeGameSound(ctx,key,extension,signal){
+  const path=window.BUNDLE?.[key]||'assets/'+key+'.'+extension;
+  let bytes;
+  if(path.startsWith('data:')){
+   const raw=atob(path.slice(path.indexOf(',')+1)),buf=new Uint8Array(raw.length);
+   for(let i=0;i<raw.length;i++)buf[i]=raw.charCodeAt(i);
+   bytes=buf.buffer
+  }else{
+   const res=await window.fetch(path,{signal,credentials:'omit'});
+   if(!res.ok)throw Error('Audio '+res.status);
+   bytes=await res.arrayBuffer()
+  }
+  if(signal?.aborted)return null;
+  return new Promise((resolve,reject)=>ctx.decodeAudioData(bytes,resolve,reject))
+}
 const Music=(()=>{
  const tracks=[
   {name:'落日跳跳糖',bpm:160,frames:2880000,color:'#ffd15c'},
@@ -40,19 +56,8 @@ const Music=(()=>{
  }
  // Fetch one stage only. The standalone HTML also works from file:// with no fetch.
  async function decode(id,signal){
-  const key='track'+id,path=window.BUNDLE?.[key]||'assets/'+key+'.mp3';
-  let bytes;
-  if(path.startsWith('data:')){
-   const raw=atob(path.slice(path.indexOf(',')+1)),buf=new Uint8Array(raw.length);
-   for(let i=0;i<raw.length;i++)buf[i]=raw.charCodeAt(i);
-   bytes=buf.buffer
-  }else{
-   const res=await window.fetch(path,{signal,credentials:'omit'});
-   if(!res.ok)throw Error('Audio '+res.status);
-   bytes=await res.arrayBuffer()
-  }
-  if(signal?.aborted)return null;
-  const buffer=await new Promise((resolve,reject)=>ctx.decodeAudioData(bytes,resolve,reject));
+  const buffer=await decodeGameSound(ctx,'track'+id,'mp3',signal);
+  if(!buffer)return null;
   const len=duration(id),excess=buffer.duration-len-.48;
   if(!Number.isFinite(excess)||excess<-.008||excess>.09)throw Error('Audio duration');
   // Engines that expose the full Xing/LAME padding retain 1105 leading samples.
@@ -101,14 +106,14 @@ const Music=(()=>{
   if(pending&&pending.id!==id){pending.abort?.abort();pending=null}
   reconcile()
  }
- function duck(event,damage){
+ function duck(event,value){
   if(!source||mode!=='battle')return;
-  const ko=event==='ko',strong=event==='hit'&&damage>10;
-  if(!(ko||strong||event==='parry'||event==='encore'||event==='charm'||event==='round'))return;
+  const ko=event==='ko',strong=event==='hit'&&value>10,meow=event==='fire'&&value===0;
+  if(!(ko||strong||meow||event==='parry'||event==='encore'||event==='charm'||event==='round'))return;
   const g=ducker.gain,t=ctx.currentTime;
   g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);
   g.linearRampToValueAtTime(ko?.35:strong?.63:.72,t+.017);
-  g.setTargetAtTime(1,t+(ko?.29:.085),ko?.19:.085)
+  g.setTargetAtTime(1,t+(ko?.29:meow?.23:.085),ko?.19:.085)
  }
  function info(){
   return {id:selected(),state:failed===selected()&&failed>=0?'error':!playing?'paused':!ctx?'unsupported':
