@@ -2,7 +2,7 @@ extends SceneTree
 ## Independent actual-main test. Fixtures set positions/defense only; real input,
 ## simulation clocks, emitted events and clean imported reference poses drive QA.
 const DT:=1.0/60.0
-const EXPECTED_NAMES:=["因","鱼","七"]
+const EXPECTED_NAMES:=["小因","小鱼","小七"]
 const EXPECTED_COLORS:=[Color("c77dff"),Color("ffe273"),Color("8ccff3")]
 class FixtureAI extends RefCounted:
  var command:Dictionary={}

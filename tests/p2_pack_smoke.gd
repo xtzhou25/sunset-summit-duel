@@ -11,6 +11,6 @@ func run() -> void:
   assert(scene.audio_pool.cue_streams[cue].size()==(1 if cue=="meow" else 2))
  assert(scene.sim.fighters.size()==2)
  scene.hud._choose(1);scene.set_physics_process(false);scene.render_state(0)
- assert(scene.hud._names[0].text=="鱼" and scene.hud._names[1].text=="因 AI")
+ assert(scene.hud._names[0].text=="小鱼" and scene.hud._names[1].text=="小因 AI")
  print("P2 EXPORTED PACK PASS: 10 fixed voices / 31 imported streams / selected fish identity")
  scene.queue_free();await process_frame;quit()

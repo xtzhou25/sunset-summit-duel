@@ -9,8 +9,21 @@
 - 用 A、D 切换角色，Tab 切换选人一侧，W、S 切换模式，Q、E 切换舞台，T 调难度或陪练。回车开赛，H 查看操作，G 打开图鉴，N 进入联机大厅。
 - 1P 和联机双方使用 A、D 移动，W 或空格跳跃，S 下蹲，Shift 冲刺。J、K、L、I、O 分别是连拳、飞踢、重拳、回旋踢和专属技。按住后退防御，蹲防挡扫腿。近身可以试试 J、J、L。
 - 同机 2P 用方向键与数字 1、2、3、4、5、0，对应以上五种攻击与冲刺。支持数字区及主键盘数字行。触屏推荐横屏，左侧滑动或上推，右侧按键出招。
-- Esc 暂停或返回，M 切换音效，F 全屏。练习模式中 B 显示碰撞框，R 重置。
-- 七的心动投需要面对地面上的对手。心形闭合后近距离判定，命中后依次魅惑、倒地、扣血和起身。可以在闭合前打断，或起跳、退远躲开。其他角色的专属技依次为世因的喵波、鱼籽的爱心波、小桃的桃子波和小哈的蛋糕召唤。
+- Esc 暂停或返回，M 切换全部声音，V 打开对战唱片，F 全屏。练习模式中 B 显示碰撞框，R 重置。
+- 小七的心动投需要面对地面上的对手。心形闭合后近距离判定，命中后依次魅惑、倒地、扣血和起身。可以在闭合前打断，或起跳、退远躲开。其他角色的专属技依次为小因的喵波、小鱼的爱心波、小桃的桃子波和小哈的蛋糕召唤。
+
+## 对战唱片
+
+[直接试听](https://mirugumi.space/minigame/duel/?music=1) · [曲目表、混音与循环说明](MUSIC.md)
+
+日不落天台播放《落日跳跳糖》，奶油海岸播放《蓝莓汽水拳》，午夜返场播放《午夜星糖雨》。选角时点击右上角音符或在暂停菜单打开「对战唱片」。选择曲目试听，点进度条可跳转。上下键换曲，回车暂停或继续，左右键调音乐音量，T 固定或取消固定，Esc 返回。将音乐调至 0 仍保留音效。联机时每台设备独立设置。
+
+## 手机全屏
+
+- 手机默认横向显示游戏。系统锁竖屏时，游戏在页面内旋转一次。横持设备后会自动恢复到正常方向。画面适应长屏，触控位置与舞台一起调整。大厅表单跟随设备实际方向，方便打字。
+- 第一次点模式、选角色、打开唱片或开始游戏时，支持的触屏浏览器会尝试进入系统全屏并锁定横向。手动退出后不会反复请求，可以点右上角全屏键再次进入。浏览器限制系统全屏时，页面仍可横屏游玩。
+- 在选角或暂停界面点「切换竖屏」即可恢复竖屏按键，也可直接打开[跟随设备方向的页面](https://mirugumi.space/minigame/duel/?layout=portrait)。再次选择「切换横屏」恢复横屏。
+- 手机浏览器支持时，可以把游戏添加到主屏幕。iPhone 用 Safari 的「共享 → 添加到主屏幕」，并启用「作为网页 App 打开」。实际系统全屏和方向锁定取决于浏览器。桌面图标仍需联网加载游戏。
 
 ## 局域网对战
 
@@ -27,13 +40,16 @@ node tools/serve.mjs 8784
 node tools/build.mjs dist
 node tests/combat.cjs
 node tests/modes.cjs dist/SunsetSummitPixel.html
+node tests/display.cjs dist/SunsetSummitPixel.html
+node tests/music.cjs
 node tests/sim.cjs 60
 ```
 
-测试联机需先安装开发依赖。以下命令适用于仓库内的 pixel 目录，使用单独的临时账号库和回环地址。只运行一个测试进程占用 18891 端口，或设置 TEST_SIGNAL_PORT。手工测试时，仅在 localhost 与 127.0.0.1 下可通过 `?signal=ws://127.0.0.1:8899` 指向本机原版大厅。
+测试联机或渲染离线唱片页需先安装开发依赖。从 pixel 目录运行以下命令，在 pixel 与 server 的共同上级安装依赖。测试只使用临时账号库和回环地址。只运行一个测试进程占用 18891 端口，或设置 TEST_SIGNAL_PORT。手工测试时，仅在 localhost 与 127.0.0.1 下可通过 `?signal=ws://127.0.0.1:8899` 指向本机原版大厅。
 
 ```sh
-npm install --no-save --no-package-lock ws@8.23.4 @roamhq/wrtc@0.10.0
+npm install --prefix .. --no-save --no-package-lock ws@8.23.4 @roamhq/wrtc@0.10.0 @napi-rs/canvas@0.1.100
+node tests/music.cjs dist/SunsetSummitPixel.html
 node tests/lan.cjs ../server/lan_signal_server.js
 node tests/duo.cjs ../server/lan_signal_server.js dist/SunsetSummitPixel.html
 ```

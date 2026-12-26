@@ -34,7 +34,7 @@ func tick(s,slot:int,frames:int,c:Dictionary={},o:Dictionary={},pin_foe:bool=fal
    var k:String=e.type+":"+str(e.get("kind",""));events[k]=events.get(k,0)+1
  return events
 func registry():
- check(Characters.get_character(4).name=="哈","Ha name")
+ check(Characters.get_character(4).name=="小哈","Ha name")
  check(Characters.get_character(4).special_kind=="cake","cake identity")
  for a in range(5):
   for b in range(5):

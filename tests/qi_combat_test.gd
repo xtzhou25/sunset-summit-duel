@@ -18,7 +18,7 @@ func _init():
  quit(failures)
 func registry_tests():
  check(Characters.COUNT==3,"three stable roles")
- check(Characters.get_character(0).name=="因" and Characters.get_character(1).name=="鱼" and Characters.get_character(2).name=="七","role names")
+ check(Characters.get_character(0).name=="小因" and Characters.get_character(1).name=="小鱼" and Characters.get_character(2).name=="小七","role names")
  check(Characters.default_opponent(0)==1 and Characters.default_opponent(1)==0 and Characters.default_opponent(2)==0,"legacy defaults")
  for first in range(3):
   for second in range(3):

@@ -6,7 +6,7 @@ async function run(){
  await setup();
  const clients=[];
  for(let i=0;i<2;i++){
-  const c=await host({paint:!!dir,html});
+  const c=await host({paint:!!dir,html,mobile:i===1});
   c.app.LanUI.open=dispatch=>{
    const session=c.net=make('client'+i),listener=session.event;
    session.event=(kind,data)=>{listener(kind,data);dispatch(kind,data)};
@@ -22,6 +22,8 @@ async function run(){
  one.host('双端集成',2);await until(()=>two.rooms.length>0,'discover');two.join(one.room);
  await until(()=>one.connected&&two.connected,'channel',12000);
  one.choose(2);two.choose(4);await until(()=>peers.every(p=>p.playing),'begin');
+ const track=c=>c.app.Music.info().id;
+ assert.deepEqual(clients.map(track),[2,2]);
  const tick=async(n,step=3)=>{
   for(let i=0;i<n;i+=step){const k=Math.min(step,n-i);b.tick(k);await wait(2);a.tick(k);await wait(2)}
  };
@@ -37,13 +39,32 @@ async function run(){
   }
  };
  await tick(90);same();assert.equal(b.S.net.side,1);assert.equal(a.S.net.side,0);
- b.ev('keydown','KeyA');await tick(35);b.ev('keyup','KeyA');await tick(4);assert.ok(a.S.game.p[1].x<758);
+ // The guest has a rotated phone while the host keeps a normal desktop canvas.
+ const turn=(width,height)=>{
+  b.window.innerWidth=width;b.window.innerHeight=height;
+  b.document.getElementById('arena').getBoundingClientRect=()=>({left:0,top:0,width,height});
+  b.window.events.resize()
+ };
+ turn(390,844);assert.ok(b.S.display.rotated&&b.S.extra===139&&a.S.extra===0);
+ b.point('pointerdown',390*(1-555/720),844*(b.S.stickX-55+b.S.extra)/(1280+b.S.extra*2),9);
+ await tick(35);turn(844,390);await tick(4);
+ assert.ok(!b.S.display.rotated&&b.S.joy===null&&!b.S.held[0].left);
+ assert.ok(a.S.game.p[1].x<758);same();
+ console.log('OK network: rotated guest stick and release on turn, desktop host agrees');
  tap(a,'KeyO');await tick(43);snap(a,'drawing');await tick(21);snap(b,'eyes');same();
  assert.ok(a.S.game.p[1].hold&&b.S.game.p[1].hold);
  assert.equal(a.S.game.p[1].life,100);
  tap(b,'Escape');await tick(2);await until(()=>a.S.overlay&&b.S.overlay,'pause from guest');
  let pauseTick=a.S.game.tick;await tick(10);assert.equal(a.S.game.tick,pauseTick);assert.equal(b.S.game.tick,pauseTick);
+ // Music preferences are local. Resuming from the other device closes the
+ // guest's jukebox without disturbing the simulation or copying preferences.
+ tap(b,'KeyV');tap(b,'ArrowDown');tap(b,'KeyT');await tick(3);
+ assert.equal(b.S.overlay,'music');assert.equal(a.S.overlay,'pause');
+ assert.equal(a.S.fixed,-1);assert.equal(b.S.fixed,0);assert.deepEqual(clients.map(track),[2,0]);
+ assert.equal(a.S.game.tick,pauseTick);assert.equal(b.S.game.tick,pauseTick);
+ console.log('OK network: common arena, independent music selections, no ticks during preview');
  tap(a,'Escape');await until(()=>!a.S.overlay&&!b.S.overlay,'resume from host');await tick(30);
+ assert.deepEqual(clients.map(track),[2,0]);
  assert.equal(b.S.game.p[1].life,82);assert.ok(b.S.game.p[1].hold);same();snap(b,'fall');
  await tick(48);same();assert.equal(b.S.game.p[1].hold,null);
  console.log('OK network: remote movement, closed heart, shared pause, slam, damage 18 and recovery');
@@ -63,6 +84,7 @@ async function run(){
    await tick(6,6)
   }
   await until(()=>a.S.phase==='result'&&b.S.phase==='result','result');same();
+  assert.deepEqual(clients.map(track),[-1,-1]);
   assert.equal(a.S.wins[who],2);assert.equal(a.S.wins[1-who],0);
   assert.deepEqual(a.S.totals,b.S.totals);
   snap(a,'result'+who);snap(b,'guestResult'+who);

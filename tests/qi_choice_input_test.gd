@@ -12,7 +12,7 @@ func run_tests():
    for wanted in range(3):
     tap(hud._opponent_button,91);await settle()
     check(hud.opponent_choice==wanted,"actual touch cycles opponent"+str(wanted))
-    check(hud._opponent_button.text.contains(["因","鱼","七"][wanted]),"opponent text correct")
+    check(hud._opponent_button.text.contains(["小因","小鱼","小七"][wanted]),"opponent text correct")
    check(label_fits(hud._choice_buttons[character]),str(dims)+" choice label fits"+str(character))
    tap(hud._choice_buttons[character],92);await settle()
    var expected:int=0 if character==2 else 2

@@ -5,7 +5,7 @@ import shutil
 
 ASSETS = ["fusion.woff2"] + ["fighter%d.png" % i for i in range(5)] + [
     name + ".webp" for name in ("stagecast", "portraits", "roof", "club", "cafe")
-]
+] + ["track%d.mp3" % i for i in range(3)]
 SCRIPT = re.compile(r'<script src="(src/[a-z-]+\.js)"></script>')
 SWITCH_STYLE = """
 <style>
@@ -85,6 +85,32 @@ def fragment(source):
     return styles + "\n" + body.strip()
 
 
+def mobile_launch(pixel, out):
+    """The entry runs on the website. The manifest and its icons live on the versioned CDN."""
+    game_url = "https://mirugumi.space/minigame/duel/"
+    for size in (180, 192, 512):
+        name = "icon%d.png" % size
+        shutil.copyfile(pixel / "assets" / name, out / name)
+    manifest = {
+        "id": game_url, "scope": game_url, "start_url": game_url,
+        "name": "决战日不落之巅 · 像素安可", "short_name": "日不落之巅",
+        "display": "fullscreen", "orientation": "landscape", "lang": "zh-Hans",
+        "theme_color": "#180f2f", "background_color": "#120c26",
+        "icons": [{"src": "icon%d.png" % size, "sizes": "%dx%d" % (size, size),
+                   "type": "image/png"} for size in (192, 512)],
+    }
+    (out / "duel-manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+                                             encoding="utf-8")
+    return """<link rel="manifest" href="duel-manifest.json" crossorigin="anonymous">
+<link rel="apple-touch-icon" sizes="180x180" href="icon180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="日不落之巅">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+"""
+
+
 def integrate_pixel(pixel, out):
     entry = out / "index.html"
     classic = fragment(entry.read_text(encoding="utf-8"))
@@ -115,7 +141,7 @@ def integrate_pixel(pixel, out):
         for path in sorted((pixel / "licenses").rglob("*.txt")):
             stream.write("\n" + path.relative_to(pixel).as_posix() + "\n")
             stream.write(path.read_text(encoding="utf-8") + "\n")
-    head = source.split("<style>", 1)[0]
+    head = source.split("<style>", 1)[0] + mobile_launch(pixel, out)
     result = (head + '<link rel="license" href="CREDITS.txt">\n'
               '<style>html{background:#120c26;color:#fff1df}</style>\n</head>\n<body>\n'
               '<noscript>请开启 JavaScript 后进入游戏。</noscript>\n'

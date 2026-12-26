@@ -4,10 +4,10 @@ const LanUI=(()=>{
  const mount=()=>{const root=document.createElement('section');
   root.id='lan';root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-label','像素版局域网对战');
   root.innerHTML=`<style>
-#lan{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;padding:clamp(5px,1.5vw,24px);background:#100922de;color:#fff8ee;font:clamp(15px,1.45vw,21px)/1.45 Sugar,"Microsoft YaHei",sans-serif;touch-action:pan-y}
+#lan{position:fixed;left:calc(var(--vx) + var(--safe-l));top:calc(var(--vy) + var(--safe-t));width:var(--safe-w);height:var(--safe-h);z-index:8;display:flex;align-items:center;justify-content:center;padding:clamp(5px,1.5vw,24px);background:#100922de;color:#fff8ee;font:clamp(15px,1.45vw,21px)/1.45 Sugar,"Microsoft YaHei",sans-serif;touch-action:pan-y}
 #lan *{touch-action:pan-y}
 #lan[hidden],#lan [hidden]{display:none!important}
-#lan .cab{background:linear-gradient(145deg,#34204e,#211537 70%);border:3px solid #ae83d4;box-shadow:0 0 0 5px #160e26,0 12px 0 4px #100a21;width:min(1050px,98vw);max-height:95vh;max-height:95dvh;overflow:auto;padding:0 clamp(13px,2.7vw,35px) 24px;scrollbar-color:#805493 #15092c;overscroll-behavior:contain}
+#lan .cab{background:linear-gradient(145deg,#34204e,#211537 70%);border:3px solid #ae83d4;box-shadow:0 0 0 5px #160e26,0 12px 0 4px #100a21;width:min(1050px,100%);max-height:100%;overflow:auto;padding:0 clamp(13px,2.7vw,35px) 24px;scrollbar-color:#805493 #15092c;overscroll-behavior:contain}
 #lan .nethead,#lan .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 #lan .nethead{border-bottom:3px solid #81589d;padding:18px 0 13px;display:flex;gap:12px;position:sticky;top:0;z-index:4;background:#301d48}
 #lan .nethead b{font-size:1.55em;color:#ffe9ad;white-space:nowrap}
@@ -114,7 +114,7 @@ const LanUI=(()=>{
 </div>`;
   document.body.appendChild(root);return root
  };
- function open(dispatch,initialStage=0){
+ function open(dispatch,initialStage=0,playGesture=()=>{}){
   if(typeof WebSocket!=='function'||typeof RTCPeerConnection!=='function')throw Error('当前浏览器不支持局域网对战');
   const root=mount(),$=id=>root.querySelector('[data-id="'+id+'"]'),show=(id,on)=>{$(id).hidden=!on};
   const status=(msg,type='info')=>{ $('status').textContent=msg;$('status').dataset.type=type };
@@ -130,7 +130,7 @@ const LanUI=(()=>{
    for(const target of [btn,$('cover')]){
     const canvas=make('canvas');canvas.width=canvas.height=176;Art.avatar(canvas,i);target.appendChild(canvas)
    }
-   btn.append(txt,flag);btn.onclick=()=>sess.choose(i);
+   btn.append(txt,flag);btn.onclick=event=>{playGesture(event.pointerType);sess.choose(i)};
    $('pick').appendChild(btn);return {btn,flag}
   });
   function form(kind){

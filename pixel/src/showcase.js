@@ -10,7 +10,7 @@ const Showcase=(()=>{
  ];
  const T=list.reduce((n,r)=>n+r[2],0),round=Math.round;
  const kc=['#cb9af9','#ffdc64','#72ddff','#ffacc8','#ffb665'],br=['#f4ddff','#fff4b9','#d7faff','#ffe2f4','#fff3cd'],acc=['#9165de','#ed8844','#348cca','#ed547f','#de6240'],dk=['#453264','#673752','#294171','#842858','#8d3b33'];
- const names=['世因  YORU','鱼籽  NAYU','七  KANA','小桃  MOSAKI','小哈  HANAMI'],skills=['喵波','爱心波','心动投','桃子波','蛋糕召唤'];
+ const names=['小因  YORU','小鱼  NAYU','小七  KANA','小桃  MOSAKI','小哈  HANAMI'],skills=['喵波','爱心波','心动投','桃子波','蛋糕召唤'];
  const palettes=[
   ['#a881e0','#cba3ff','#dcc1ff','#eddcff','#8962c5','#614489'],
   ['#f8b462','#ffd580','#ffe6a0','#fff4c6','#d8855e','#ab605b'],

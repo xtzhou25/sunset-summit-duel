@@ -11,7 +11,7 @@ func run():
    scene.render_state(0)
    assert(scene.sim.fighters[0].kind==player and scene.sim.fighters[1].kind==opponent)
    assert(scene.audio_pool.players.size()==10 and scene.audio_pool.cue_streams.size()==16)
-   assert(scene.hud._names[0].text==["因","鱼","七"][player])
+   assert(scene.hud._names[0].text==["小因","小鱼","小七"][player])
  assert(scene.audio_pool.cue_streams.rifle_emit.size()==2)
  print("QI EXPORTED PACK PASS: six pairs, three identities, two rifle streams, fixed ten voices")
  scene.queue_free(); await process_frame; quit()

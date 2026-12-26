@@ -3,7 +3,11 @@ extends SceneTree
 ## Pushes actual Godot InputEventScreenTouch/Drag/Mouse events through the
 ## viewport, not direct HUD callback calls. Browser 90-degree mapping is tested
 ## separately by rotated_input_test.cjs before these Godot-space coordinates.
-const HUD = preload("res://scripts/hud.gd")
+# Exercise the mobile controls on a headless desktop host.
+class HUD extends "res://scripts/hud.gd":
+	func desktop_controls() -> bool:
+		return false
+
 const ACTIONS := ["punch", "kick", "heavy", "roundhouse", "special"]
 const DIRECTIONS := ["left", "right", "jump", "crouch"]
 var hud: CanvasLayer

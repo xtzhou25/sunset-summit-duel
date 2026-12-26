@@ -5,9 +5,9 @@ const Duel=(()=>{
  const Heart=typeof module!=='undefined'&&module.exports?require('./heart.js'):HeartMove;
  const W=1280,H=720,FLOOR=602,LEFT=128,RIGHT=1152,LIMIT=3600,CD=240,DIST=178;
  const cast=[
-  {name:'世因',en:'YORU',taste:'葡萄布蕾',skill:'喵波',art:'疾走压制',tip:'喵波向前飞出，追着它冲刺近身。',color:'#cb91ff',hi:'#f1cdff',deep:'#7746be',speed:6.6,cd:222,power:1,jump:20.1},
-  {name:'鱼籽',en:'NAYU',taste:'芒果布丁',skill:'爱心波',art:'跃起空袭',tip:'起跳发射斜向爱心，越过地面攻势。',color:'#ffde49',hi:'#fff69f',deep:'#bb6517',speed:5.9,cd:234,power:1,jump:21.6},
-  {name:'七',en:'KANA',taste:'蓝莓绵绵冰',skill:'心动投',art:'魅惑投技',tip:'双手合心，魅惑前方地面上的对手。跳起可躲。',color:'#75dcff',hi:'#d5f7ff',deep:'#2775cc',speed:6.35,cd:260,power:1.1,jump:20.6},
+  {name:'小因',en:'YORU',taste:'葡萄布蕾',skill:'喵波',art:'疾走压制',tip:'喵波向前飞出，追着它冲刺近身。',color:'#cb91ff',hi:'#f1cdff',deep:'#7746be',speed:6.6,cd:222,power:1,jump:20.1},
+  {name:'小鱼',en:'NAYU',taste:'芒果布丁',skill:'爱心波',art:'跃起空袭',tip:'起跳发射斜向爱心，越过地面攻势。',color:'#ffde49',hi:'#fff69f',deep:'#bb6517',speed:5.9,cd:234,power:1,jump:21.6},
+  {name:'小七',en:'KANA',taste:'蓝莓绵绵冰',skill:'心动投',art:'魅惑投技',tip:'双手合心，魅惑前方地面上的对手。跳起可躲。',color:'#75dcff',hi:'#d5f7ff',deep:'#2775cc',speed:6.35,cd:260,power:1.1,jump:20.6},
   {name:'小桃',en:'MOSAKI',taste:'白桃苏打',skill:'桃子波',art:'弹跳牵制',tip:'白桃汽泡沿地面弹跳，低段要蹲防。',color:'#ff92bb',hi:'#ffd5ea',deep:'#ce4179',speed:6.25,cd:240,power:.99,jump:22.3},
   {name:'小哈',en:'HANAMI',taste:'芝士焦糖蛋糕',skill:'蛋糕召唤',art:'定点落击',tip:'锁定对手脚下，短暂预告后蛋糕落下。',color:'#ffa14e',hi:'#ffe2a1',deep:'#c44d2c',speed:5.5,cd:270,power:1.04,jump:19.65}
  ];

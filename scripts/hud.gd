@@ -25,7 +25,7 @@ const PURPLE := Color("c77dff")
 const YELLOW := Color("ffe273")
 const WHITE := Color("f7efff")
 const DIM := Color("b8abc9")
-const CHARACTER_NAMES := ["因", "鱼", "七", "桃", "哈"]
+const CHARACTER_NAMES := ["小因", "小鱼", "小七", "小桃", "小哈"]
 var opponent_choice:=-1
 var _opponent_button:Button
 var _menu_tagline:Label

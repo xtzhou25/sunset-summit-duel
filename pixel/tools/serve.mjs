@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const routes=new Set(['/index.html','/gallery.html',...['atlas','heart','heart-art','fight','draw','audio','lan','netframes','lobby','game','showcase','player'].map(k=>'/src/'+k+'.js'),...['fighter0','fighter1','fighter2','fighter3','fighter4','portraits','stagecast','cafe','roof','club'].map(k=>'/assets/'+k+(k.startsWith('fighter')?'.png':'.webp')),'/assets/fusion.woff2']);
-const type={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.woff2':'font/woff2','.png':'image/png','.webp':'image/webp'};
+const routes=new Set(['/index.html','/gallery.html',...['atlas','heart','heart-art','fight','draw','audio','lan','netframes','lobby','display','game','showcase','player'].map(k=>'/src/'+k+'.js'),...['fighter0','fighter1','fighter2','fighter3','fighter4','portraits','stagecast','cafe','roof','club'].map(k=>'/assets/'+k+(k.startsWith('fighter')?'.png':'.webp')),'/assets/fusion.woff2',...['0','1','2'].map(i=>'/assets/track'+i+'.mp3')]);
+const type={'.mp3':'audio/mpeg','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.woff2':'font/woff2','.png':'image/png','.webp':'image/webp'};
 const server=http.createServer((req,res)=>{
  let file=req.url.split('?')[0];if(file==='/')file='/index.html';
  if(!['GET','HEAD'].includes(req.method)||!routes.has(file)){res.writeHead(404).end();return}

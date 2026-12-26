@@ -4,12 +4,15 @@ let passed=0,seed=981;
 Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
 const yes=(tag)=>{passed++;console.log('OK',tag)};
 async function main(){
- const {S,F,ev,key,tick,window,document}=await host({html:process.argv[2]||null});
+ const {S,F,ev,key,tick,window,document,app}=await host({html:process.argv[2]||null});
  const tap=k=>{ev('keydown',k);ev('keyup',k)};
  const seq=()=>['KeyJ','KeyJ','KeyL'].forEach(tap);
+ assert.deepEqual(app.Duel.cast.map(c=>[c.name,c.en,c.skill]),[
+  ['小因','YORU','喵波'],['小鱼','NAYU','爱心波'],['小七','KANA','心动投'],
+  ['小桃','MOSAKI','桃子波'],['小哈','HANAMI','蛋糕召唤']]);
  assert.equal(S.phase,'menu');key('Digit3');key('Tab');key('Digit5');key('Tab');
  assert.deepEqual(S.next,[2,4]);key('KeyG');assert.equal(S.page,2);key('Tab');assert.ok(S.sweets);
- key('KeyT');assert.equal(S.mode,3);assert.equal(S.overlay,null);key('Enter');assert.equal(S.phase,'fight');
+ key('KeyT');assert.equal(S.mode,3);assert.match(document.getElementById('arena')['aria-label'],/小七 对阵 小哈/);assert.equal(S.overlay,null);key('Enter');assert.equal(S.phase,'fight');
  key('KeyO');tick(54);assert.ok(S.game.p[1].hold);
  key('Escape');let t=S.game.tick;tick(120);assert.equal(S.game.tick,t);key('KeyH');assert.equal(S.overlay,'help');
  key('Escape');assert.equal(S.overlay,'pause');key('Escape');tick(82);assert.equal(S.game.p[1].life,82);assert.equal(S.game.p[1].hold,null);

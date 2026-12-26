@@ -2,7 +2,11 @@ extends SceneTree
 ## godot --headless --path . --script tests/feedback_preferences_test.gd
 ## Exercises the actual viewport input route, including native mouse buttons,
 ## touch sliders without mouse emulation, keyboard isolation and rotation.
-const HUD = preload("res://scripts/hud.gd")
+# Exercise the mobile controls on a headless desktop host.
+class HUD extends "res://scripts/hud.gd":
+	func desktop_controls() -> bool:
+		return false
+
 const ACTIONS := ["left", "right", "jump", "crouch", "punch", "kick", "heavy", "roundhouse", "special"]
 var hud: CanvasLayer
 var checks := 0
@@ -276,7 +280,7 @@ func interrupted_tests() -> void:
 	check(no_holds() and not hud.feedback_settings_open(), "external resume closes settings and releases slider owner")
 
 func identity_tests() -> void:
-	check(hud._choice_buttons[0].text == "因\nPURPLE" and hud._choice_buttons[1].text == "鱼\nYELLOW", "selection uses the formal names 因 and 鱼 without changing character IDs")
+	check(hud._choice_buttons[0].text == "小因\nPURPLE" and hud._choice_buttons[1].text == "小鱼\nYELLOW", "selection uses the display names 小因 and 小鱼 without changing character IDs")
 	for kind in [0, 1, 0]:
 		hud._choose(kind)
 		# Random resolution now belongs to Main, not a standalone HUD selection.
@@ -284,14 +288,14 @@ func identity_tests() -> void:
 		hud.set_match({"kinds": [kind, 1-kind], "special_kind": kind, "names": [HUD.CHARACTER_NAMES[kind], HUD.CHARACTER_NAMES[1-kind]]})
 		for index in range(2):
 			var expected_kind: int = kind if index == 0 else 1 - kind
-			var expected_name: String = "因" if expected_kind == 0 else "鱼"
+			var expected_name: String = "小因" if expected_kind == 0 else "小鱼"
 			var expected_color: Color = hud.PURPLE if expected_kind == 0 else hud.YELLOW
 			check(hud._names[index].text == expected_name and hud._names[index].get_theme_color("font_color") == expected_color, "resolved %s snapshot sets slot %d identity name and color" % [HUD.CHARACTER_NAMES[kind], index])
 			check(hud._rounds[index].get_theme_color("font_color") == expected_color and hud._health[index].get_theme_stylebox("fill").bg_color == expected_color and hud._guard[index].get_theme_stylebox("fill").bg_color == expected_color.darkened(0.28), "round dots, health and guard use fighter kind rather than HUD slot")
 	hud.set_match({"kinds": [1, 0], "special_kind": 1, "hp0": 42, "hp1": 79})
-	check(hud._names[0].text == "鱼" and hud._names[1].text == "因" and hud._health[0].value == 42 and hud._health[1].value == 79, "simulation kind snapshot maps names and preserves meter values")
+	check(hud._names[0].text == "小鱼" and hud._names[1].text == "小因" and hud._health[0].value == 42 and hud._health[1].value == 79, "simulation kind snapshot maps names and preserves meter values")
 	# Physical crossing/turning does not remap the stable fighter IDs.
 	hud.set_match({"kinds": [1, 0], "special_kind": 1, "x0": 2.0, "x1": -2.0, "face0": -1, "face1": 1})
 	check(hud._names[0].get_theme_color("font_color") == hud.YELLOW and hud._names[1].get_theme_color("font_color") == hud.PURPLE, "crossing world positions does not swap identity colors")
 	hud.set_match({"kinds": [0, 1], "special_kind": 0})
-	check(hud._names[0].text == "因" and hud._names[1].text == "鱼" and hud._health[0].get_theme_stylebox("fill").bg_color == hud.PURPLE, "subsequent character change refreshes cached styles correctly")
+	check(hud._names[0].text == "小因" and hud._names[1].text == "小鱼" and hud._health[0].get_theme_stylebox("fill").bg_color == hud.PURPLE, "subsequent character change refreshes cached styles correctly")

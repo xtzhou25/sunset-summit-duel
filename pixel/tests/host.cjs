@@ -3,18 +3,21 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 const src=file=>fs.readFileSync(path.resolve(root,file),'utf8');
-module.exports=async function host({paint=false,html=null,mobile=false}={}){
+module.exports=async function host({paint=false,html=null,mobile=false,audio=null,storage=null}={}){
  let state=null,handlers=null,loadDone,loadFail,render=null,next,time=5000,errors=[];
  const loaded=new Promise((ok,bad)=>{loadDone=ok;loadFail=bad});
  const canv=paint?require('@napi-rs/canvas'):null;
- const base=()=>({style:{},dataset:{},events:{},classList:{add(){},remove(){},toggle(){}},addEventListener(type,fn){this.events[type]=fn},setAttribute(k,v){this[k]=v},setPointerCapture(){},getBoundingClientRect:()=>({width:1280,height:720,left:0,top:0})});
- const nodes={arena:base(),boot:base(),note:base(),shell:base(),loading:base(),body:base()};
+ const base=()=>({style:{},dataset:{},events:{},classList:{add(){},remove(){},toggle(){}},addEventListener(type,fn){const prev=this.events[type];this.events[type]=prev?(...a)=>{prev(...a);fn(...a)}:fn},setAttribute(k,v){this[k]=v},setPointerCapture(){},getBoundingClientRect:()=>({width:1280,height:720,left:0,top:0})});
+ const nodes={arena:base(),portrait:base(),boot:base(),note:base(),shell:base(),loading:base(),body:base()};
  const window=Object.assign(base(),{innerWidth:mobile?910:1280,innerHeight:mobile?512:720});
+ if(audio)Object.assign(window,audio);
  const canvas=paint?canv.createCanvas(1280,720):null;
+ if(paint)Object.defineProperty(nodes.arena,'width',{get(){return canvas.width},set(v){canvas.width=v}});
  nodes.arena.getContext=()=>paint?canvas.getContext('2d'):{};
  const document=Object.assign(base(),{fonts:{add(){}},documentElement:base(),body:nodes.body,
   getElementById:id=>nodes[id],querySelector:()=>nodes.loading,querySelectorAll:()=>[]});
- const code=html?Array.from(fs.readFileSync(html,'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]):['heart','heart-art','atlas','fight','audio','draw','lan','netframes','lobby','game'].map(n=>src('src/'+n+'.js'));
+ window.matchMedia=q=>({matches:mobile&&q.includes('pointer')});
+ const code=html?Array.from(fs.readFileSync(html,'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]):['heart','heart-art','atlas','fight','music','audio','draw','lan','netframes','lobby','display','game'].map(n=>src('src/'+n+'.js'));
  const main=code.pop();
  class FontFace {
   constructor(name,url){this.name=name;this.url=url}
@@ -23,9 +26,9 @@ module.exports=async function host({paint=false,html=null,mobile=false}={}){
     assert.ok(canv.GlobalFonts.register(buf,this.name))
    }return this}
  }
- const ctx={window,document,FontFace,Image:paint?canv.Image:null,innerWidth:window.innerWidth,innerHeight:window.innerHeight,navigator:{},localStorage:{getItem(){return null},setItem(){}},
+ const ctx={window,document,FontFace,Image:paint?canv.Image:null,innerWidth:window.innerWidth,innerHeight:window.innerHeight,navigator:{},localStorage:storage||{getItem(){return null},setItem(){}},
   console:{log:console.log,error(e){errors.push(e);loadFail(e)}},matchMedia(q){return {matches:mobile&&q.includes('pointer')}},requestAnimationFrame:fn=>{next=fn;loadDone()}};
- const build=Function(...Object.keys(ctx),code.join('\n')+'\nreturn {Art,ATLAS,Duel,HeartMove,NetFrames,LanUI,go(){'+main+'\n}};');
+ const build=Function(...Object.keys(ctx),code.join('\n')+'\nreturn {Art,ATLAS,Duel,HeartMove,NetFrames,LanUI,Music,FX,go(){'+main+'\n}};');
  const app=build(...Object.values(ctx));
  render=app.Art.frame;if(!paint)app.Art.load=async()=>{};
  app.Art.frame=(s,f)=>{state=s;handlers=f};

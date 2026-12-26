@@ -1,11 +1,13 @@
 'use strict';
 (()=>{
- const $=id=>document.getElementById(id),canvas=$('arena'),shell=$('shell');
+ const $=id=>document.getElementById(id),canvas=$('arena');
  const {cast,W,H,FLOOR,clamp}=Duel,rand=n=>Math.floor(Math.random()*n),wrap=(a,n)=>(a%n+n)%n;
  const option=(name,def)=>{try{const v=localStorage.getItem('sunset-pixel.v1.'+name);return v==null?def:JSON.parse(v)}catch{return def}};
  const save=(name,val)=>{try{localStorage.setItem('sunset-pixel.v1.'+name,JSON.stringify(val))}catch{}};
+ const choice=(key,def,min,max)=>{const n=option(key,def);return Number.isInteger(n)&&n>=min&&n<=max?n:def};
  const S={
   phase:'menu',overlay:null,net:null,lobby:false,pointer:{x:-20,y:-20},items:[],time:0,age:0,side:0,next:[1,0],mode:0,
+  music:choice('music',3,0,5),fixed:choice('fixed',-1,-1,2),disc:0,preview:false,
   mute:option('mute',false),reduced:option('reduced',matchMedia('(prefers-reduced-motion: reduce)').matches),
   page:0,sweets:false,option:0,stage:0,arena:0,level:1,dummy:0,touch:matchMedia('(pointer: coarse)').matches,boxes:false,
   held:[{},{}],pads:[['dash',302,611,46,'冲刺'],['punch',967,608,50,'拳'],['kick',1077,598,49,'踢'],['heavy',1011,494,48,'重拳'],['spin',1121,479,47,'回旋'],['cast',1190,574,52,'专属']],
@@ -16,10 +18,18 @@
  let edges=[{},{}],actions=[[],[]],tap=[{},{}],lastActive=0,ready=false,touchJoy=null,prior=null,paint=true;
  const active=()=>S.phase==='fight'||S.phase==='count';
  function change(phase){S.phase=phase;S.age=0;S.overlay=null;prior=null;release();paint=true;refreshPad()}
+ let blurred=false;
+ const battleTrack=()=>S.fixed>=0?S.fixed:S.phase==='menu'?S.stage:S.arena;
+ function score(){
+  const preview=S.overlay==='music',battle=active()||S.phase==='finish';
+  Music.set(preview?'preview':'battle',preview?S.disc:battle?battleTrack():-1,
+    !S.mute&&!blurred&&!document.hidden&&(preview?S.preview:!S.overlay),S.music)
+ }
  function refreshPad(){
+  score();
   document.body.classList.toggle('play',!!(active()&&!S.overlay&&S.touch));
-  canvas.setAttribute('aria-label',S.overlay?({help:'操作说明',pause:'暂停',book:'应援图鉴'}[S.overlay])+'，Esc 返回':
-     S.phase==='menu'?'决战日不落之巅。A D 选择，Tab 换边，回车对战。按 N 进入局域网，H 查看操作。':
+  canvas.setAttribute('aria-label',S.overlay?({help:'操作说明',pause:'暂停',book:'应援图鉴',music:'对战唱片 · '+Music.tracks[S.disc].name+'，回车试听，上下换曲，左右音量'}[S.overlay])+'，Esc 返回':
+     S.phase==='menu'?'决战日不落之巅。A D 选择，Tab 换边，回车对战。按 N 进入局域网，H 查看操作，V 试听对战音乐。':
      S.phase==='result'?'比赛结束。回车继续，Esc 返回选角。':
      (S.net?'局域网 '+(S.net.side?'客机':'房主')+' · ':'')+cast[S.next[0]].name+' 对阵 '+cast[S.next[1]].name+'，Esc 暂停');
  }
@@ -50,7 +60,7 @@
  function openLAN(){
   if(client||S.phase!=='menu')return;
   blink(2);release();pingMs=null;oldMode=S.mode;S.lobby=true;
-  try{client=LanUI.open(networkEvent,S.stage)}
+  try{client=LanUI.open(networkEvent,S.stage,type=>{FX.arm();display.gesture(type)})}
   catch(e){S.lobby=false;client=null;S.notice={text:'浏览器暂不支持联机，请使用 Chrome 或 Edge',until:S.time+240}}
  }
  function sendState(force=false){
@@ -128,15 +138,25 @@
   train(){S.mode=3;S.side=0;S.dummy=0;S.boxes=false;F.pick(S.page);F.start()},
   look(){S.sweets=!S.sweets;blink(S.page)},
   browse(d){S.page=wrap(S.page+d,cast.length);blink(S.page)},
-  mute(){S.mute=!S.mute;FX.mute(S.mute);save('mute',S.mute);if(!S.mute)blink();paint=true},
-  reduce(){S.reduced=!S.reduced;save('reduced',S.reduced);blink()},
-  full(){
-   const action=document.fullscreenElement?document.exitFullscreen?.():document.documentElement.requestFullscreen?.();
-   if(action)action.catch(()=>{S.notice={text:'当前窗口不支持全屏',until:S.time+125}});
-   else S.notice={text:'当前窗口不支持全屏',until:S.time+125};
-   paint=true
+  mute(){S.mute=!S.mute;FX.mute(S.mute);save('mute',S.mute);score();if(!S.mute)blink();paint=true},
+  volume(step){
+   S.music=clamp(S.music+step,0,5);save('music',S.music);
+   score();paint=true
   },
+  listen(i){
+   S.preview=S.disc!==i||!S.preview||Music.info().state==='error';
+   S.disc=i;
+   if(S.preview&&Music.info().state==='error')Music.prepare(i);
+   refreshPad();paint=true
+  },
+  seek(ratio){Music.seek(ratio);paint=true},
+  pin(){S.fixed=S.fixed===S.disc?-1:S.disc;save('fixed',S.fixed);score();blink(S.disc)},
+  follow(){S.fixed=-1;save('fixed',-1);score();blink()},
+  reduce(){S.reduced=!S.reduced;save('reduced',S.reduced);blink()},
+  full(){display.toggleFull()},
+  layout(){display.toggleLayout();paint=true},
   panel(name){
+   if(name==='music'){S.disc=battleTrack();S.preview=true}
    if(name==='book')S.page=S.next[S.side];
    if(name==='pause')S.option=0;
    prior=S.overlay==='pause'?'pause':null;S.overlay=name;release();refreshPad();blink()
@@ -200,9 +220,16 @@
   const left=key==='ArrowLeft'||key==='KeyA',right=key==='ArrowRight'||key==='KeyD',up=key==='ArrowUp'||key==='KeyW',dn=key==='ArrowDown'||key==='KeyS';
   if(key==='KeyM'){F.mute();return}
   if(key==='KeyF'){F.full();return}
+  if(key==='KeyV'&&(!S.overlay&&S.phase==='menu'||S.overlay==='pause')){F.panel('music');return}
   if(S.overlay){
    if(key==='Escape'||key==='Backspace'){F.close();return}
-   if(S.overlay==='pause'){
+   if(S.overlay==='music'){
+    if(up||dn)F.listen(wrap(S.disc+(up?-1:1),3));
+    else if(left||right)F.volume(right?1:-1);
+    else if(ok)F.listen(S.disc);
+    else if(key==='KeyT')F.pin();
+    else if(key==='KeyV')F.close();
+   }else if(S.overlay==='pause'){
     if(up||dn){S.option=wrap(S.option+(up?-1:1),4);blink(S.option)}
     if(ok)[F.close,F.retry,()=>F.panel('help'),F.home][S.option]();
     if(key==='KeyH')F.panel('help');
@@ -232,7 +259,7 @@
  }
  window.addEventListener('keydown',e=>{
   if(!ready||S.lobby||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
-  let key=e.code;if(!p1[key]&&!p2[key]&&!/^(Tab|Space|Escape|Backspace|NumpadEnter|Enter|Key[MHFPGRQETBN])$/.test(key))return;
+  let key=e.code;if(!p1[key]&&!p2[key]&&!/^(Tab|Space|Escape|Backspace|NumpadEnter|Enter|Key[MHFPGRQETBNV])$/.test(key))return;
   e.preventDefault();if(e.repeat)return;FX.arm();
   if(active()&&!S.overlay&&(p1[key]||p2[key])){
    const i=p2[key]&&S.mode===2?1:0,k=p1[key]||p2[key];
@@ -241,12 +268,33 @@
   paint=true
  });
  window.addEventListener('keyup',e=>keys.delete(e.code));
- function blur(){release();if(S.net){client?.sendInput({m:0});return}if(active()&&!S.overlay)F.pause()}
+ function blur(){blurred=true;score();release();if(S.net){client?.sendInput({m:0});return}if(active()&&!S.overlay)F.pause()}
  window.addEventListener('blur',blur);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)blur()});
+ function focus(){blurred=false;score()}
+ window.addEventListener('focus',focus);
+ window.addEventListener('pagehide',blur);
+ window.addEventListener('pageshow',focus);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)blur();else focus()});
+ const homePads=S.pads;
+ const display=PixelDisplay.mount(window,document,(next,reset)=>{
+  if(reset){
+   release();S.pointer={x:-100,y:-100};
+   if(S.net?.side)client?.sendInput({m:0})
+  }
+  if(S.extra!==next.extra){
+   S.extra=next.extra;
+   const span=W+2*S.extra;
+   if(canvas.width!==span)canvas.width=span;
+   const shift=Math.round(S.extra*.84);
+   S.pads=homePads.map(([k,x,y,r,name])=>[k,x+(x<640?-shift:shift),y,r,name]);
+   S.stickX=140-shift
+  }
+  S.display=next;S.touch=next.mobile;
+  refreshPad();paint=true
+ },text=>{S.notice={text,until:S.time+155};paint=true});
+ $('portrait').addEventListener('click',F.layout);
  function xy(e){
-  const b=canvas.getBoundingClientRect();
-  return {x:(e.clientX-b.left)*W/b.width,y:(e.clientY-b.top)*H/b.height}
+  return PixelDisplay.point(e,canvas.getBoundingClientRect(),S.display.rotated,W,H,S.extra)
  }
  const hit=p=>[...S.items].reverse().find(b=>p.x>=b.x&&p.y>=b.y&&p.x<b.x+b.w&&p.y<b.y+b.h);
  function moveJoy(p){
@@ -259,26 +307,30 @@
   if(!ready||S.lobby||e.button>0)return;
   e.preventDefault();FX.arm();
   const id=e.pointerId,el=e.currentTarget,key=el.dataset.key;
-  if(!S.touch&&e.pointerType==='touch'){S.touch=true;refreshPad()}
+  display.contact(e.pointerType)
   try{el.setPointerCapture(id)}catch{}
   if(key){
    if(active()&&!S.overlay){points.set(id,{key,el});el.classList.add('press');down(0,key)}return
   }
   S.pointer=xy(e);const p=S.pointer,region=hit(p);
   if(region)points.set(id,{item:region.name});
-  else if(S.touch&&S.phase==='fight'&&!S.overlay){
+  else if(S.touch&&!S.display.portrait&&S.phase==='fight'&&!S.overlay){
    let b=S.pads.find(([,x,y,r])=>Math.hypot(x-p.x,y-p.y)<r+10);
    if(b){points.set(id,{key:b[0]});down(0,b[0])}
-   else if(p.x<490&&p.y>255&&touchJoy===null){touchJoy=id;S.joy={x:140,y:555,dx:0,dy:0};moveJoy(p)}
+   else if(p.x<S.stickX+350&&p.y>255&&touchJoy===null){touchJoy=id;S.joy={x:S.stickX,y:555,dx:0,dy:0};moveJoy(p)}
   }
   paint=true
  }
  function pointerEnd(e){
+  if(e.type==='pointerup'&&ready&&!S.lobby)FX.arm();
   const id=e.pointerId,pt=points.get(id);points.delete(id);
   if(touchJoy===id){touchJoy=null;S.joy=null}
   if(pt?.key&&pt.el)pt.el.classList.remove('press');
   if(pt?.item&&e.type==='pointerup'){
-   let target=hit(xy(e));if(target?.name===pt.item){target.fn();paint=true}
+   S.pointer=xy(e);let target=hit(S.pointer);if(target?.name===pt.item){
+    if(/^(?:card[0-4]|mode[0-3]|start|train|music|disc[0-2])$/.test(pt.item))display.gesture(e.pointerType);
+    target.fn();paint=true
+   }
   }
   if(e.pointerType==='touch')S.pointer={x:-100,y:-100}
  }
@@ -393,7 +445,7 @@
   if(S.net&&(S.phase!=='result'||S.age===0))sendState(S.age===0);
  }
  function fatal(e){
-  ready=false;$('boot').style.display='grid';$('note').textContent='载入遇到问题，请重新打开游戏。'+(e?.message||'');
+  Music.set('battle',-1,false,0);ready=false;$('boot').style.display='grid';$('note').textContent='载入遇到问题，请重新打开游戏。'+(e?.message||'');
   console.error(e)
  }
  let last=0,accum=0,drawn=-Infinity;
@@ -415,6 +467,9 @@
   if(count>0)last=now
  },80);
  Art.load().then(()=>{
+  // A shared record link selects a song without playing before a user gesture.
+  const link=new URLSearchParams(window.location?.search||'').get('music');
+  if(/^[123]$/.test(link)){S.disc=Number(link)-1;S.overlay='music'}
   $('boot').style.display='none';ready=true;refreshPad();Art.frame(S,F);requestAnimationFrame(frame)
  }).catch(fatal)
 })();

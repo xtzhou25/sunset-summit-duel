@@ -27,8 +27,15 @@ func run_tests():
     hud.show_menu();await settle()
     check(no_holds() and hud._joystick_touch_id==-1 and hud._joystick_vector==Vector2.ZERO,"menu clears pair controls")
   hud.opponent_choice=4;tap(hud._opponent_button,99);await settle()
-  check(hud.opponent_choice==-1 and hud._opponent_button.text.contains("自动"),"cycle back to auto")
+  check(hud.opponent_choice==-1 and hud._opponent_button.text.contains("随机"),"cycle back to random")
   cases.append({"viewport":str(dims),"menu_rect":str(hud._menu_card.get_global_rect()),"columns":hud._choices_grid.columns})
- for c in "哈蛋糕召唤":check(hud._ui_font.has_char(c.unicode_at(0)),"glyph "+c)
- var f=FileAccess.open("res://qa-ha-rules/hud.json",FileAccess.WRITE);f.store_string(JSON.stringify({"checks":checks,"failures":failures,"cases":cases,"scope":"native synthetic viewport touch; not physical device or browser"},"  "));f.close()
+ var names=["小因","小鱼","小七","小桃","小哈"]
+ for index in range(5):
+  check(Roles.get_character(index).name==names[index] and hud._choice_buttons[index].text.get_slice("\n",0)==names[index],"stable names "+str(index))
+ for c in "小因鱼七桃哈蛋糕召唤":check(hud._ui_font.has_char(c.unicode_at(0)),"glyph "+c)
+ var report="res://qa-ha-rules/hud.json" if DirAccess.dir_exists_absolute("res://qa-ha-rules") else "user://ha_hud_qa.json"
+ var f=FileAccess.open(report,FileAccess.WRITE)
+ if not f:
+  printerr("Unable to write HUD report");quit(1);return
+ f.store_string(JSON.stringify({"checks":checks,"failures":failures,"cases":cases,"scope":"native synthetic viewport touch; not physical device or browser"},"  "));f.close()
  print("HA HUD QA checks=",checks," failures=",failures);hud.queue_free();await process_frame;quit(failures)

@@ -1,5 +1,5 @@
 'use strict';
-// Short, non-musical arcade effects. WebAudio is unlocked by the first gesture.
+// Effects and music share one gesture-unlocked Web Audio context, with separate gain stages.
 const FX=(()=>{
  let ctx,out,noise,enabled=true;
  function arm(){
@@ -10,7 +10,8 @@ const FX=(()=>{
     noise=ctx.createBuffer(1,ctx.sampleRate*.55,ctx.sampleRate);let arr=noise.getChannelData(0);
     for(let i=0;i<arr.length;i++)arr[i]=Math.random()*2-1
    }
-   if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+   if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().catch(()=>{});
+   Music.attach(ctx);
   }catch{}
  }
  function pulse(from,to,len,vol,delay=0,shape='square',pan=0){
@@ -27,6 +28,7 @@ const FX=(()=>{
  }
  function play(type,id=0,x=640){
   if(!enabled||!ctx)return;
+  Music.duck(type,id);
   const pan=(x/640-1)*.52;
   const noise=(a,b,l,v,d=0)=>pulse(a,b,l,v,d,'noise',pan),tone=(a,b,l,v=.16,d=0,s='square')=>pulse(a,b,l,v,d,s,pan);
   switch(type){

@@ -15,6 +15,7 @@
 *.otf binary
 *.ttf binary
 *.wav binary
+*.mp3 binary
 *.png binary
 *.webp binary
 *.woff2 binary
