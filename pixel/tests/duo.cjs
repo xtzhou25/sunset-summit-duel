@@ -1,0 +1,81 @@
+'use strict';
+const {setup,close,make,until,wait}=require('./lan.cjs'),host=require('./host.cjs');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const html=process.argv[3]||null,dir=process.argv[4]||null;
+async function run(){
+ await setup();
+ const clients=[];
+ for(let i=0;i<2;i++){
+  const c=await host({paint:!!dir,html});
+  c.app.LanUI.open=dispatch=>{
+   const session=c.net=make('client'+i),listener=session.event;
+   session.event=(kind,data)=>{listener(kind,data);dispatch(kind,data)};
+   session.connect();return session
+  };
+  c.key('KeyN');assert.ok(c.S.lobby);clients.push(c)
+ }
+ const [a,b]=clients,peers=clients.map(c=>c.net),[one,two]=peers;
+ const snap=(c,name)=>{if(dir)fs.writeFileSync(path.join(dir,'net-'+name+'.png'),c.image().toBuffer('image/png'))};
+ await until(()=>peers.every(p=>p.online),'online');
+ for(const [k,p] of peers.entries())p.account('register',{name:k?'羽橙联调':'初夏联调',question:'角色',answer:'测试数据'+k});
+ await until(()=>peers.every(p=>p.auth),'authorize');
+ one.host('双端集成',2);await until(()=>two.rooms.length>0,'discover');two.join(one.room);
+ await until(()=>one.connected&&two.connected,'channel',12000);
+ one.choose(2);two.choose(4);await until(()=>peers.every(p=>p.playing),'begin');
+ const tick=async(n,step=3)=>{
+  for(let i=0;i<n;i+=step){const k=Math.min(step,n-i);b.tick(k);await wait(2);a.tick(k);await wait(2)}
+ };
+ const tap=(c,key)=>{c.ev('keydown',key);c.ev('keyup',key)};
+ const seq=c=>['KeyJ','KeyJ','KeyL'].forEach(k=>tap(c,k));
+ const same=()=>{
+  assert.equal(a.S.phase,b.S.phase);assert.equal(a.S.round,b.S.round);
+  assert.deepEqual(a.S.wins,b.S.wins);assert.deepEqual(a.S.next,[2,4]);assert.deepEqual(a.S.next,b.S.next);
+  assert.equal(a.S.arena,2);assert.equal(a.S.arena,b.S.arena);
+  for(let i of [0,1]){
+   let x=a.S.game.p[i],y=b.S.game.p[i];
+   assert.equal(y.life,x.life);assert.ok(Math.abs(x.x-y.x)<.02,'player x');assert.equal(y.act,x.act)
+  }
+ };
+ await tick(90);same();assert.equal(b.S.net.side,1);assert.equal(a.S.net.side,0);
+ b.ev('keydown','KeyA');await tick(35);b.ev('keyup','KeyA');await tick(4);assert.ok(a.S.game.p[1].x<758);
+ tap(a,'KeyO');await tick(43);snap(a,'drawing');await tick(21);snap(b,'eyes');same();
+ assert.ok(a.S.game.p[1].hold&&b.S.game.p[1].hold);
+ assert.equal(a.S.game.p[1].life,100);
+ tap(b,'Escape');await tick(2);await until(()=>a.S.overlay&&b.S.overlay,'pause from guest');
+ let pauseTick=a.S.game.tick;await tick(10);assert.equal(a.S.game.tick,pauseTick);assert.equal(b.S.game.tick,pauseTick);
+ tap(a,'Escape');await until(()=>!a.S.overlay&&!b.S.overlay,'resume from host');await tick(30);
+ assert.equal(b.S.game.p[1].life,82);assert.ok(b.S.game.p[1].hold);same();snap(b,'fall');
+ await tick(48);same();assert.equal(b.S.game.p[1].hold,null);
+ console.log('OK network: remote movement, closed heart, shared pause, slam, damage 18 and recovery');
+ two.ws.terminate();await until(()=>two.count('rejoined')===1,'real client reconnect');
+ b.ev('keydown','KeyA');await tick(46);b.ev('keyup','KeyA');await tick(4);seq(b);await tick(115);
+ assert.equal(a.S.game.p[1].stats.best,3);assert.equal(b.S.game.p[1].stats.best,3);same();
+ console.log('OK network: rejoin, guest three-hit combo mirrored by host');
+ async function play(who){
+  let actor=clients[who],prev='';
+  for(let i=0;i<2000&&a.S.phase!=='result';i++){
+   let [p1,p2]=a.S.game.p,me=a.S.game.p[who],enemy=a.S.game.p[1-who],gap=Math.abs(p1.x-p2.x);
+   if(a.S.phase==='fight'){
+    const dir=gap>188?(me.x<enemy.x?'KeyD':'KeyA'):'';
+    if(dir!==prev){if(prev)actor.ev('keyup',prev);if(dir)actor.ev('keydown',dir);prev=dir}
+    if(gap<203&&!me.act&&!me.stun&&!me.dash)seq(actor)
+   }else prev='';
+   await tick(6,6)
+  }
+  await until(()=>a.S.phase==='result'&&b.S.phase==='result','result');same();
+  assert.equal(a.S.wins[who],2);assert.equal(a.S.wins[1-who],0);
+  assert.deepEqual(a.S.totals,b.S.totals);
+  snap(a,'result'+who);snap(b,'guestResult'+who);
+  console.log('OK network: full set',a.S.wins,'both clients',a.S.totals.map(t=>t.hits))
+ }
+ await play(0);await until(()=>two.scores.some(s=>s.name===one.auth.name&&s.wins===1),'one score');
+ tap(a,'Enter');await until(()=>b.S.net.votes[0],'rematch first vote');
+ tap(b,'Enter');await until(()=>a.S.phase==='count'&&b.S.phase==='count','start rematch');
+ await play(1);await until(()=>one.scores.length===2&&one.scores.every(s=>s.wins===1&&s.losses===1),'balanced scores');
+ assert.equal(one.count('begin'),2);assert.equal(one.count('end'),0);
+ b.key('Escape');await until(()=>a.S.lobby&&b.S.lobby&&!a.S.net&&!b.S.net,'back to lobby');
+ assert.equal(a.S.mode,0);assert.equal(b.S.mode,0);
+ one.leave();two.leave();assert.equal(b.S.phase,'menu');assert.ok(!a.S.lobby&&!b.S.lobby);
+ console.log('OK network: opposing rematch, one score per set, leave, authenticated lobby, menu')
+}
+run().then(async()=>{await close();process.exit(0)}).catch(async e=>{console.error(e);await close();process.exit(1)})

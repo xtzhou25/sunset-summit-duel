@@ -54,7 +54,9 @@ jobs:
           REV: ${{ steps.release.outputs.revision }}
         run: |
           for i in $(seq 1 10); do
-            if curl -fsS "https://mirugumi.space/minigame/?t=$RANDOM" | grep -q "$REV"; then
+            if curl -fsSL --max-time 20 "https://mirugumi.space/minigame/duel/?t=$RANDOM" -o "$RUNNER_TEMP/minigame.html" &&
+               grep -Fq "/minigame/$REV/" "$RUNNER_TEMP/minigame.html" &&
+               grep -Fq 'src="pixel.js"' "$RUNNER_TEMP/minigame.html"; then
               echo "线上已切到 $REV"
               exit 0
             fi

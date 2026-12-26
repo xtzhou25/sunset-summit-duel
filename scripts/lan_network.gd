@@ -12,6 +12,7 @@ signal match_started(host_kind: int, guest_kind: int)
 signal snapshot_received(state: Dictionary)
 signal session_closed(reason: String)
 signal connection_failed(reason: String)
+signal status_changed(message: String)
 signal discovery_failed(reason: String)
 signal discovery_ready
 signal leaderboard_changed(entries: Array)

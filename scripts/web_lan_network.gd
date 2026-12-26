@@ -59,6 +59,8 @@ var _pending_crouch := false
 var _pending_taps: Dictionary = {}
 var _room_key := ""
 var _signal_url := SIGNAL_URL
+var _reconnecting := false
+var _reconnect_timeout := 0.0
 var _reconnect_left := 0
 var _reconnect_timer := 0.0
 var _peer_offline := false
@@ -204,7 +206,7 @@ func request_pause() -> void:
 		_rpc_request_pause.rpc_id(1)
 
 func report_result(winner_role: String) -> void:
-	if active and is_host and _ws_open:
+	if active and is_host and _ws_open and not _reconnecting:
 		_send_signal({"type": "result", "winner_role": winner_role})
 
 func auth_register(username: String, question: String, answer: String) -> void:
@@ -247,7 +249,7 @@ func _connect_signal() -> void:
 	var err := _ws.connect_to_url(_signal_url)
 	if err != OK:
 		_ws = null
-		if _reconnect_left > 0 or _reconnect_timer > 0.0:
+		if _reconnecting:
 			return
 		discovery_failed.emit("无法连接联机大厅 · 请检查网络")
 		if active:
@@ -272,8 +274,7 @@ func _poll_signal(delta: float) -> void:
 	if state == WebSocketPeer.STATE_OPEN:
 		if not _ws_open:
 			_ws_open = true
-			_reconnect_left = 0
-			_reconnect_timer = 0.0
+			# 重新建立 WebSocket 不代表已恢复原来的席位，等 rejoined 确认。
 			_send_signal({"type": "hello", "name": local_name})
 			discovery_ready.emit()
 			if not _pending_action.is_empty():
@@ -301,13 +302,14 @@ func _poll_signal(delta: float) -> void:
 
 
 func _begin_reconnect() -> void:
-	if _reconnect_left > 0 or _reconnect_timer > 0.0:
-		return
-	_reconnect_left = RECONNECT_ATTEMPTS
+	if not _reconnecting:
+		_reconnecting = true
+		_reconnect_left = RECONNECT_ATTEMPTS
 	_arm_reconnect()
 
 
 func _arm_reconnect() -> void:
+	_reconnect_timeout = 0.0
 	if _reconnect_left <= 0:
 		_reconnect_exhausted()
 		return
@@ -315,11 +317,19 @@ func _arm_reconnect() -> void:
 
 
 func _reconnect_exhausted() -> void:
+	_reconnecting = false
+	_pending_action = {}
 	_reconnect_timer = 0.0
 	connection_failed.emit("联机大厅已断开，本局继续（胜负不记入积分榜）")
 
 
 func _tick_reconnect(delta: float) -> void:
+	if _reconnecting and _reconnect_timeout > 0.0:
+		_reconnect_timeout -= delta
+		if _reconnect_timeout <= 0.0:
+			_close_signal()
+			_arm_reconnect()
+		return
 	if _reconnect_timer <= 0.0:
 		return
 	if _ws != null:
@@ -330,6 +340,7 @@ func _tick_reconnect(delta: float) -> void:
 		return
 	_reconnect_timer = 0.0
 	_reconnect_left -= 1
+	_reconnect_timeout = 5.0
 	_pending_action = _room_action()
 	_connect_signal()
 	if _ws == null:
@@ -366,6 +377,10 @@ func _handle_signal(text: String) -> void:
 			guest_name = local_name
 			_setup_rtc(false)
 		"rejoined":
+			_reconnecting = false
+			_reconnect_timeout = 0.0
+			_reconnect_left = 0
+			_reconnect_timer = 0.0
 			# 大厅重连成功，席位恢复，积分照常记录
 			_room_key = str(message.get("room", _room_key))
 			_peer_offline = false
@@ -401,7 +416,7 @@ func _handle_signal(text: String) -> void:
 					_pending_ice.append(candidate)
 		"error":
 			var reason := str(message.get("message", "大厅操作失败"))
-			if _reconnect_left > 0 or _reconnect_timer > 0.0:
+			if _reconnecting:
 				# 重连期间大厅报错：静默当作这次尝试失败，继续下一次
 				_close_signal()
 				_arm_reconnect()
@@ -418,7 +433,8 @@ func _set_rooms(list: Variant) -> void:
 		for entry: Variant in list:
 			if entry is Dictionary:
 				var key := str(entry.get("key", entry.get("name", "")))
-				if key.is_empty():
+				# 像素版复用大厅，战斗数据格式独立。
+				if key.is_empty() or key.begins_with("[像素1] "):
 					continue
 				_rooms[key] = {
 					"key": key,
@@ -553,10 +569,11 @@ func _fail(reason: String) -> void:
 
 func _close_rtc() -> void:
 	if _rtc_peer != null:
-		multiplayer.multiplayer_peer = null
+		if multiplayer != null:
+			multiplayer.multiplayer_peer = null
 		_rtc_peer.close()
 		_rtc_peer = null
-	elif multiplayer.multiplayer_peer != null:
+	elif multiplayer != null and multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer = null
 	if _rtc_pc != null:
 		_rtc_pc.close()
@@ -582,6 +599,8 @@ func _close_all() -> void:
 	_reset_input()
 	_pending_action = {}
 	_room_key = ""
+	_reconnecting = false
+	_reconnect_timeout = 0.0
 	_reconnect_left = 0
 	_reconnect_timer = 0.0
 	_peer_offline = false

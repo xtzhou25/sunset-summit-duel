@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#180f2f">
+<title>决战日不落之巅 · 像素安可 | MIRUGUMI</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;margin:0;background:#120c26;color:#fff3de;touch-action:none;font-family:"Microsoft YaHei",sans-serif}
+body{display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(135deg,#170f30 0 14px,#1b1336 14px 17px)}
+#shell{width:min(100vw,177.77778vh);width:min(100vw,177.77778dvh);aspect-ratio:16/9;position:relative;background:#24173b;box-shadow:0 0 70px #100927;overflow:hidden}
+canvas{width:100%;height:100%;display:block;touch-action:none;outline:0}
+#boot{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;background:radial-gradient(ellipse at center,#49296e,#1e1239);text-align:center;line-height:2;letter-spacing:2px;font-size:clamp(12px,2vw,24px)}
+#boot strong{color:#ffdb77;font:900 1.2em monospace;letter-spacing:.18em}
+#bar{width:min(45vw,380px);height:14px;background:#21122d;border:2px solid white;padding:2px;margin:20px auto}
+#bar div{height:100%;background:#ff86b8;width:1%}
+#portrait{display:none;font-size:14px;line-height:1.6;color:#f7e4ff;text-align:center;padding:10px}
+#pad{display:none;touch-action:none}
+#pad button{color:white;touch-action:none;border:2px solid #fbe2fe;font:700 clamp(14px,3.6vw,21px) sans-serif;border-radius:25%;width:16vw;height:15vw;background:#633eaa;box-shadow:0 .8vw #2a1941}
+#pad button[data-hold]{background:#ee668b}
+#pad button.press{background:#ffdc69;color:#311335;transform:translateY(2px)}
+@media (orientation:portrait) and (max-width:1000px){
+ body{flex-direction:column}#shell{width:100vw}
+ #portrait{display:block}
+ body.play #pad{width:96vw;display:grid;grid-template-columns:repeat(5,1fr);gap:2.4vw 1vw;place-items:center;padding:4vw 0}
+}
+</style></head>
+<body>
+<main id="shell">
+<canvas id="arena" width="1280" height="720" aria-label="决战日不落之巅 像素安可。用 A D 选择，回车对战，H 查看操作。" tabindex="0"></canvas>
+<div id="boot"><strong>★ MIRUGUMI ★</strong><div id="bar"><div></div></div><div id="note">正在布置舞台…</div></div>
+</main>
+<div id="pad" aria-label="触控按键"><button data-key="left" data-hold>←</button><button data-key="jump" data-hold>跳</button><button data-key="right" data-hold>→</button><button data-key="punch">连拳</button><button data-key="kick">飞踢</button><button data-key="dash" data-hold>冲刺</button><button data-key="low" data-hold>蹲</button><button data-key="heavy">重拳</button><button data-key="spin">回旋</button><button data-key="cast">专属</button></div>
+<div id="portrait">横过手机可放大舞台 · 推荐横屏游玩</div>
+<noscript>请在启用了 JavaScript 的浏览器中打开本游戏。</noscript>
+<!--PACK-->
+<script src="src/heart.js"></script>
+<script src="src/heart-art.js"></script>
+<script src="src/atlas.js"></script>
+<script src="src/fight.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/draw.js"></script>
+<script src="src/lan.js"></script>
+<script src="src/netframes.js"></script>
+<script src="src/lobby.js"></script>
+<script src="src/game.js"></script>
+</body></html>

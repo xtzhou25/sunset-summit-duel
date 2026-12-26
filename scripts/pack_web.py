@@ -19,6 +19,10 @@ replace='''loadPromise = fetch("engine.wasm.gz.bin").then(async response => {
  return new Response(bytes, {headers:{"Content-Type":"application/wasm"}});
 });'''.replace('WASM_SIZE',str(len(raw))).replace('WASM_SHA',hashlib.sha256(raw).hexdigest())
 assert needle in js
+# A versioned cross-origin asset base is not the origin of the game page.
+# Godot probes for an optional service worker even when the game is not a PWA.
+js = js.replace('navigator.serviceWorker.getRegistration()',
+                'navigator.serviceWorker.getRegistration(window.location.href)')
 from patch_rotated_input import patch_javascript
 (out/'index.js').write_text(patch_javascript(js.replace(needle,replace)))
 html=(out/'index.html').read_text().replace('<html lang="en">','<html lang="zh-CN">').replace('initial-scale=1.0','initial-scale=1.0, viewport-fit=cover')
@@ -44,5 +48,7 @@ auth_js = (root/'web-ui/duel_auth.js').read_text()
 html = html.replace('</head>', '<style id="duel-auth-style">\n' + auth_css + '</style>\n</head>', 1)
 html = html.replace('</body>', '<script id="duel-auth-script">\n' + auth_js + '</script>\n</body>', 1)
 (out/'index.html').write_text(html)
+from pack_pixel import integrate_pixel
+integrate_pixel(root / 'pixel', out)
 (out/'BUILD.json').write_text(json.dumps({'engine':'Godot4.6.3','threads':False,'wasm_bytes':len(raw),'compressed_bytes':len(compressed),'wasm_sha256':hashlib.sha256(raw).hexdigest()},indent=2))
 print('pack',len(raw),'->',len(compressed),'bytes; maximum file',max(p.stat().st_size for p in out.iterdir()))

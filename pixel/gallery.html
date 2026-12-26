@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MIRUGUMI · 五人像素动作图鉴</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#382555,#150f27 75%);color:#fff7e6;font:16px Fusion,"Microsoft YaHei",sans-serif;min-height:100vh}main{max-width:1220px;margin:auto;padding:clamp(13px,2.2vw,30px)}
+.grid section{display:grid;align-content:start}header,nav,.controls,.timeline,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;margin:0 0 18px}h1,h2{margin:0;font-size:clamp(21px,2.8vw,34px);font-weight:400}h2{font-size:22px}h1 span{color:#ffdb71}h1 em{color:#dfbcff;font-style:normal}
+b{font-weight:400;color:#ffdb71}small,footer{color:#cdbce0;line-height:1.5;font-size:15px}
+nav{gap:5px}.grid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:20px;align-items:start}.box{background:#211735;padding:12px;border:2px solid #735795;box-shadow:0 6px #100c20}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;cursor:pointer}
+button,select{font:inherit;min-height:37px;border:2px solid #6c4e8b;background:#36254f;color:#fff5df;padding:6px 12px;cursor:pointer;box-shadow:0 3px #0e0b22;border-radius:4px}
+button:hover,select:hover{border-color:#f9bcff}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #fd89ca;outline-offset:2px}button[aria-pressed=true],#play{background:#ffce5f;color:#21102f;border-color:#fff299;box-shadow:0 3px #aa5d3b}#play{min-width:77px}button:active{transform:translateY(2px)}
+.timeline{margin:15px 0 12px;flex-wrap:nowrap}.timeline input{flex:1;min-width:65px;accent-color:#ff76ab;cursor:ew-resize}
+#counter{min-width:115px;text-align:right;color:#e4cafb}#which{min-width:84px;color:#ffde80}.controls{gap:7px;padding-bottom:5px}#rate{margin-left:auto}
+aside .row{margin:6px 3px 15px;justify-content:space-between}#clips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 6px}#clips button{text-align:left;font-size:16px;padding:4px 7px}#clips span{display:inline-block;font-size:12px;width:21px;opacity:.7}footer{margin:18px 0 0;justify-content:space-between}
+@media(max-width:960px){.grid{grid-template-columns:1fr}.box{padding:9px}#clips{grid-template-columns:repeat(auto-fit,minmax(106px,1fr))}footer{font-size:13px}.controls{gap:6px}.controls button,select{font-size:15px;padding:5px 8px}#rate{margin-left:0}.timeline{font-size:14px;gap:4px}#counter{min-width:90px}#which{min-width:55px}}
+@media(min-width:961px) and (max-height:799px){main{padding:12px 24px}header{margin-bottom:12px}#clips{gap:7px 5px}#clips button{min-height:33px}aside .row{margin-bottom:10px}footer{margin-top:9px}}
+</style></head>
+<body><main>
+<header><h1><span>MIRUGUMI</span>　像素动作图鉴</h1>
+<nav aria-label="切换角色"><button data-k="-1" aria-pressed="true">鱼与因</button><button data-k="-2">七桃哈</button><button data-k="0">世因</button><button data-k="1">鱼籽</button><button data-k="2">七</button><button data-k="3">小桃</button><button data-k="4">小哈</button></nav></header>
+<div class="grid">
+<section class="box">
+<canvas id="show" width="832" height="500" aria-label="像素动作展示。点击暂停或播放。"></canvas>
+<div class="timeline"><b id="which">载入中</b><input type="range" value="0" min="0" max="608" id="pos" aria-label="播放帧"><span id="counter"></span></div>
+<div class="controls">
+<button id="play">暂停</button><button id="prev">上一帧</button><button id="next">下一帧</button>
+<button id="loop" aria-pressed="false">单项循环</button><button id="mirror" aria-pressed="false">镜像</button><button id="fx" aria-pressed="true">特效</button>
+<select id="rate" aria-label="播放速度"><option value=".25">0.25 ×</option><option value=".5">0.5 ×</option><option value="1" selected>1 ×</option><option value="1.5">1.5 ×</option><option value="2">2 ×</option></select>
+</div></section>
+<aside class="box"><div class="row"><h2>动作列表</h2><small>26 项</small></div><div id="clips"></div></aside></div>
+<footer><span>空格播放或暂停　← → 逐帧　点击动作可循环查看</span><span>决战日不落之巅　/　像素安可</span></footer>
+</main>
+<!--PACK-->
+<script src="src/heart.js"></script>
+<script src="src/heart-art.js"></script>
+<script src="src/atlas.js"></script>
+<script src="src/showcase.js"></script>
+<script src="src/player.js"></script></body></html>
