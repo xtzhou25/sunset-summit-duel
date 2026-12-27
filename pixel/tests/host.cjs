@@ -17,7 +17,7 @@ module.exports=async function host({paint=false,html=null,mobile=false,audio=nul
  const document=Object.assign(base(),{fonts:{add(){}},documentElement:base(),body:nodes.body,
   createElement:tag=>tag==='canvas'&&paint?canv.createCanvas(1,1):base(),getElementById:id=>nodes[id],querySelector:()=>nodes.loading,querySelectorAll:()=>[]});
  window.matchMedia=q=>({matches:mobile&&q.includes('pointer')});
- const code=html?Array.from(fs.readFileSync(html,'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]):['heart','heart-art','atlas','costumes','rig','wardrobe','fight','playback','music','audio','draw','lan','netframes','lobby','display','game'].map(n=>src('src/'+n+'.js'));
+ const code=html?Array.from(fs.readFileSync(html,'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]):['heart','heart-art','atlas','costumes','rig','wardrobe','fight','playback','music','audio','opener','effects','draw','lan','netframes','lobby','display','game'].map(n=>src('src/'+n+'.js'));
  const main=code.pop();
  class FontFace {
   constructor(name,url){this.name=name;this.url=url}

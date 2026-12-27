@@ -40,7 +40,8 @@ async function run(){
    assert.equal(y.life,x.life);assert.ok(Math.abs(x.x-y.x)<.02,'player x');assert.equal(y.act,x.act)
   }
  };
- await tick(90);same();assert.equal(b.S.net.side,1);assert.equal(a.S.net.side,0);
+ await tick(60);same();assert.ok(a.S.rang&&b.S.rang);snap(b,'gong');
+ await tick(30);same();assert.equal(b.S.net.side,1);assert.equal(a.S.net.side,0);
  // The guest has a rotated phone while the host keeps a normal desktop canvas.
  const turn=(width,height)=>{
   b.window.innerWidth=width;b.window.innerHeight=height;
@@ -48,6 +49,19 @@ async function run(){
   b.window.events.resize()
  };
  turn(390,844);assert.ok(b.S.display.rotated&&b.S.extra===139&&a.S.extra===0);
+ // Jump via the right pad, then up on the stick. These are real guest inputs.
+ const [,jumpX,jumpY]=b.S.pads.find(p=>p[0]==='jump');
+ const point=(type,x,y,k)=>b.point('pointer'+type,390*(1-y/720),844*(x+b.S.extra)/(1280+b.S.extra*2),k);
+ point('down',jumpX,jumpY,5);await tick(15);point('up',jumpX,jumpY,5);
+ for(const c of clients)assert.ok(c.S.game.p[1].airReady&&c.S.game.p[1].y>0);
+ point('down',b.S.stickX,493,6);await tick(9);point('up',b.S.stickX,493,6);
+ for(const c of clients){
+  const guest=c.S.game.p[1];assert.ok(guest.y>260&&!guest.airReady);
+  assert.ok(c.S.fx.some(d=>d.air&&d.i===1))
+ }
+ snap(b,'air');await tick(47);
+ for(const c of clients)assert.equal(c.S.game.p[1].y,0);
+ same();console.log('OK network: shared opening gong, rotated guest jumps on both controls, wings and landing');
  b.point('pointerdown',390*(1-555/720),844*(b.S.stickX-55+b.S.extra)/(1280+b.S.extra*2),9);
  await tick(35);turn(844,390);await tick(4);
  assert.ok(!b.S.display.rotated&&b.S.joy===null&&!b.S.held[0].left);

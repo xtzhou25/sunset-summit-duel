@@ -66,7 +66,33 @@ const HeartArt=(()=>{
    let q=Math.min(1,a/8);q=q*q*(3-2*q);
    let x=h.origin+(toX-h.origin)*q,w=y-138-60*q-18*Math.sin(q*Math.PI);
    g.save();g.globalAlpha=a>8?(15-a)/7:1;
+   if(!mild&&a>0){
+    // Follow the actual easing curve between release and catch. Short paired
+    // trails leave the unbroken, full-size heart easy to follow.
+    for(let i=1;i<=9;i++){
+     let t=(a-i*.64)/8;if(t<0||t>1)continue;
+     const f=t*t*(3-2*t),cx=h.origin+(toX-h.origin)*f;
+     const cy=y-138-60*f-18*Math.sin(f*Math.PI);
+     const offset=8+16*Math.sin(f*Math.PI*3);
+     for(let side of [-1,1]){
+      const color=h.boost?'#ffd361':side===1?pink:blue;
+      dot(g,cx,cy+side*offset,i<6?5:3,color);
+      dot(g,cx,cy+side*offset,i<6?2:1,white)
+     }
+     if(i%3===0)small(g,cx,cy+offset*1.7,2,light)
+    }
+   }
    path(g,x,w,3.55+q*1.52+Math.max(0,a-8)*.36,heart.steps,h.boost,true,a<9);
+   g.restore()
+  }
+  if(a>=8&&a<24&&!mild){
+   const t=(a-8)/16,r=63+t*90;
+   g.save();g.globalAlpha=1-t*t;
+   for(let j=0;j<10;j++){
+    const angle=j*.2*Math.PI+t*.7,X=toX+Math.cos(angle)*r,Y=y-207+Math.sin(angle)*r*.78;
+    if(j%2===0)glint(g,X,Y,7,white);
+    else{small(g,X,Y,4,h.boost?'#ffcf40':blue);small(g,X,Y,3,light)}
+   }
    g.restore()
   }
   if(a>=8&&a<56){

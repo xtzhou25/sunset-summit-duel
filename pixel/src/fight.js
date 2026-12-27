@@ -4,12 +4,13 @@
 const Duel=(()=>{
  const Heart=typeof module!=='undefined'&&module.exports?require('./heart.js'):HeartMove;
  const W=1280,H=720,FLOOR=602,LEFT=128,RIGHT=1152,LIMIT=3600,CD=240,DIST=178;
+ const GRAVITY=.96,CEILING=316;
  const cast=[
-  {name:'小因',en:'YORU',taste:'葡萄布蕾',skill:'喵波',art:'疾走压制',tip:'喵波向前飞出，追着它冲刺近身。',color:'#cb91ff',hi:'#f1cdff',deep:'#7746be',speed:6.6,cd:222,power:1,jump:20.1},
-  {name:'小鱼',en:'NAYU',taste:'芒果布丁',skill:'爱心波',art:'跃起空袭',tip:'起跳发射斜向爱心，越过地面攻势。',color:'#ffde49',hi:'#fff69f',deep:'#bb6517',speed:5.9,cd:234,power:1,jump:21.6},
-  {name:'小七',en:'KANA',taste:'蓝莓绵绵冰',skill:'心动投',art:'魅惑投技',tip:'双手合心，魅惑前方地面上的对手。跳起可躲。',color:'#75dcff',hi:'#d5f7ff',deep:'#2775cc',speed:6.35,cd:260,power:1.1,jump:20.6},
-  {name:'小桃',en:'MOSAKI',taste:'白桃苏打',skill:'桃子波',art:'弹跳牵制',tip:'白桃汽泡沿地面弹跳，低段要蹲防。',color:'#ff92bb',hi:'#ffd5ea',deep:'#ce4179',speed:6.25,cd:240,power:.99,jump:22.3},
-  {name:'小哈',en:'HANAMI',taste:'芝士焦糖蛋糕',skill:'蛋糕召唤',art:'定点落击',tip:'锁定对手脚下，短暂预告后蛋糕落下。',color:'#ffa14e',hi:'#ffe2a1',deep:'#c44d2c',speed:5.5,cd:270,power:1.04,jump:19.65}
+  {name:'小因',en:'YORU',taste:'葡萄布蕾',skill:'喵波',art:'疾走压制',tip:'喵波向前飞出，追着它冲刺近身。',color:'#cb91ff',hi:'#f1cdff',deep:'#7746be',speed:6.6,cd:222,power:1,jump:21.4},
+  {name:'小鱼',en:'NAYU',taste:'芒果布丁',skill:'爱心波',art:'跃起空袭',tip:'起跳发射斜向爱心，越过地面攻势。',color:'#ffde49',hi:'#fff69f',deep:'#bb6517',speed:5.9,cd:234,power:1,jump:22.1},
+  {name:'小七',en:'KANA',taste:'蓝莓绵绵冰',skill:'心动投',art:'魅惑投技',tip:'双手合心，魅惑前方地面上的对手。跳起可躲。',color:'#75dcff',hi:'#d5f7ff',deep:'#2775cc',speed:6.35,cd:260,power:1.1,jump:21.65},
+  {name:'小桃',en:'MOSAKI',taste:'白桃苏打',skill:'桃子波',art:'弹跳牵制',tip:'白桃汽泡沿地面弹跳，低段要蹲防。',color:'#ff92bb',hi:'#ffd5ea',deep:'#ce4179',speed:6.25,cd:240,power:.99,jump:22.5},
+  {name:'小哈',en:'HANAMI',taste:'芝士焦糖蛋糕',skill:'蛋糕召唤',art:'定点落击',tip:'锁定对手脚下，短暂预告后蛋糕落下。',color:'#ffa14e',hi:'#ffe2a1',deep:'#c44d2c',speed:5.5,cd:270,power:1.04,jump:21.1}
  ];
  const moves={
   // startup, contact, recovery, damage, guard cost, stun, push impulse, hitstop, reach, height, attack radius
@@ -29,7 +30,7 @@ const Duel=(()=>{
  function fighter(i,id){
   return {i,id,x:i?915:365,y:0,vx:0,vy:0,push:0,face:i?-1:1,life:100,guard:100,shield:0,cd:0,pop:0,
    act:null,age:0,contact:false,boost:false,stun:0,stunTime:0,immune:0,dash:0,dashCD:0,
-   blocking:false,backAge:0,crouch:false,blocked:0,broken:0,landing:0,buffer:null,hold:null,whiff:false,
+   blocking:false,backAge:0,crouch:false,blocked:0,broken:0,landing:0,airReady:false,buffer:null,hold:null,whiff:false,
    walking:false,stride:0,combo:0,chainTime:0,flash:0,glow:0,hitMove:'',lastDmg:0,
    stats:{hits:0,blocks:0,best:0,skill:0,breaks:0,perfect:0,maxChain:0},chain:0};
  }
@@ -46,7 +47,9 @@ const Duel=(()=>{
  function take(f,cmd){
   let key=cmd.cast?'cast':cmd.spin?'spin':cmd.heavy?'heavy':cmd.kick?'kick':cmd.punch?'jab':cmd.jump?'jump':cmd.dash?'dash':'';
   if(!key||f.hold)return;
-  const buffered={key,low:!!cmd.low,dir:cmd.m||0,ttl:f.act==='cross'?13:10};
+  // Commands are presses. A spent jump cannot turn into an automatic hop on landing.
+  if(f.y&&(key==='dash'||(key==='jump'&&!f.airReady)))return;
+  const buffered={key,low:!!cmd.low,dir:cmd.m||0,ttl:key==='jump'||f.act==='cross'?13:10};
   if(f.act==='jab'&&f.buffer?.key==='jab'&&['heavy','cast'].includes(key)){
    f.buffer.follow={...buffered,ttl:13};return
   }
@@ -65,6 +68,25 @@ const Duel=(()=>{
   if(name==='kick'){f.vy=8;f.vx=f.face*6.2}
   emit(g,'start',{i:f.i,name,x:f.x,y:f.y});
  }
+ function launch(g,f,dir){
+  const air=f.y>0;
+  if(air){
+   // Preserve the first arc on a quick double tap. A late tap can also save a fall.
+   const rise=Math.min(CEILING-f.y,Math.max(182,288-f.y));
+   f.vy=Math.max(1,Math.sqrt(2*GRAVITY*rise)-GRAVITY/2);
+   f.vx=dir?dir*8.45:f.vx*.6
+  }else{
+   f.vy=cast[f.id].jump;f.vx=dir*7.4;
+   f.push*=.35
+  }
+  f.airReady=!air;f.buffer=null;f.dash=f.landing=0;
+  emit(g,'jump',{i:f.i,x:f.x,y:f.y,dir:dir||f.face})
+ }
+ function steer(f,m){
+  const top=9.8+(cast[f.id].speed-6)*.45;
+  if(m)f.vx=clamp(f.vx+m*(f.vx*m<0?2.25:1.4),-top,top);
+  else f.vx=Math.abs(f.vx)<=.72?0:f.vx-Math.sign(f.vx)*.72
+ }
  function advance(g,f,b,cmd){
   if(f.hold){resolveThrow(g,f);return}
   age(f,['cd','immune','blocked','broken','landing','dashCD','shield','flash','chainTime','glow']);
@@ -74,7 +96,7 @@ const Duel=(()=>{
   if(f.act){f.age++;let d=moves[f.act];if(f.age>=d[0]+d[1]+d[2]-(f.whiff&&f.act==='charm'?17:0))clear(f)}
   f.walking=false;f.blocking=false;f.crouch=false;
   const floor=f.y<=0;
-  if(!f.act&&!f.stun&&!f.dash)f.face=b.x>f.x?1:-1;
+  if(!f.act&&!f.stun&&!f.dash&&b.x!==f.x)f.face=Math.sign(b.x-f.x);
   let away=cmd.m===-f.face;
   f.backAge=away?f.backAge+1:0;
   let buf=f.buffer;
@@ -84,8 +106,8 @@ const Duel=(()=>{
    if(f.act==='jab'&&k==='jab'&&f.age>=8&&f.age<=16&&floor)start(g,f,'cross');
    else if(f.act==='cross'&&f.contact&&f.age>=10&&f.age<=21&&['heavy','cast'].includes(k)&&floor&&(k!=='cast'||f.cd===0||f.pop>=100))start(g,f,k);
    else if(!f.act&&f.dash<=3){
-    if(k==='jump'&&floor){f.vy=cast[f.id].jump;f.vx=(cmd.m||buf.dir)*6.15;f.buffer=null;f.dash=0;emit(g,'jump',{i:f.i,x:f.x})}
-    else if(k==='dash'&&floor&&f.dashCD===0){f.dash=9;f.dashDir=buf.dir||f.face;f.dashCD=33;f.buffer=null;emit(g,'dash',{i:f.i,x:f.x})}
+    if(k==='jump'&&(floor||f.airReady))launch(g,f,cmd.m||buf.dir);
+    else if(k==='dash'&&floor&&f.dashCD===0){f.dash=9;f.dashDir=buf.dir||f.face;f.dashCD=33;f.buffer=null;emit(g,'dash',{i:f.i,x:f.x,dir:f.dashDir})}
     else if(k==='cast'&&floor){if(f.cd===0||f.pop>=100)start(g,f,'cast');else {f.buffer=null;emit(g,'wait',{i:f.i})}}
     else if(k==='kick'){start(g,f,floor?((cmd.low||buf.low)?'sweep':'kick'):'dive')}
     else if(k==='jab'||(floor&&['heavy','spin'].includes(k)))start(g,f,k);
@@ -100,6 +122,7 @@ const Duel=(()=>{
     let drift={jab:1.5,cross:3,heavy:5,kick:3.9,spin:4,sweep:2.7}[f.act]||0;
     if(f.age>=pre-4&&f.age<pre+hit-1)f.vx=f.face*drift;
    }else if(f.act==='dive'){f.vx=f.face*6.9;f.vy=Math.min(f.vy,0)}
+   else if(f.act==='jab')steer(f,cmd.m);
    if(f.act==='cast'&&f.age===pre)fire(g,f,b);
    if(f.act==='charm'&&f.age>=Heart.protectedAt&&f.age<=Heart.catchAt)f.immune=1;
    if(f.act==='charm'&&f.age===Heart.closed)emit(g,'seal',{i:f.i,x:f.x+f.face*54,y:141});
@@ -107,19 +130,32 @@ const Duel=(()=>{
   }else if(floor&&f.vy<=0){
    f.crouch=!!cmd.low;f.blocking=away;f.vx=cmd.low||cmd.stand?0:(cmd.m||0)*cast[f.id].speed*(away?.65:1);
    f.walking=f.vx!==0;f.stride+=Math.abs(f.vx)*.047
-  }else if(cmd.m){f.vx=clamp(f.vx+cmd.m*.53,-7.2,7.2)}
+  }else steer(f,cmd.m);
   f.x=clamp(f.x+f.vx+f.push,LEFT,RIGHT);f.push*=.85;
   if(f.vy||f.y){
-   f.y+=f.vy;f.vy-=.96;
-   if(f.y<=0){f.y=0;f.vy=0;f.vx=0;f.landing=4;emit(g,'land',{i:f.i,x:f.x});if(f.act==='dive')clear(f)}
+   f.y+=f.vy;f.vy-=GRAVITY;
+   if(f.y>=CEILING){f.y=CEILING;f.vy=Math.min(0,f.vy)}
+   if(f.y<=0){
+    f.y=f.vy=f.vx=0;f.landing=4;f.airReady=false;
+    if(f.buffer?.key==='jump')f.buffer=null;
+    emit(g,'land',{i:f.i,x:f.x,dir:f.face});if(f.act==='dive')clear(f)
+   }
   }
  }
- function pushOut(a,b){
-  if(Math.abs(a.y-b.y)>176)return;
-  let [l,r]=a.x<b.x?[a,b]:[b,a],sep=DIST-(r.x-l.x);
-  if(sep<=0)return;
-  const m=clamp((l.x+r.x)/2,LEFT+DIST/2,RIGHT-DIST/2);
-  l.x=m-DIST/2;r.x=m+DIST/2
+ function pushOut(a,b,order){
+  // Only the body separates fighters. Taper the gap as one clears the other,
+  // so crossing the centre line never snaps them 178 units apart.
+  const lower=a.y<b.y?a:b,clearance=lower.crouch||lower.act==='sweep'?122:164;
+  const t=clamp((Math.abs(a.y-b.y)-38)/(clearance-38),0,1);
+  const gap=DIST*(1-t*t*(3-2*t));
+  if(Math.abs(b.x-a.x)>=gap)return;
+  const [l,r]=(Math.sign(b.x-a.x)||order)>0?[a,b]:[b,a];
+  const m=clamp((l.x+r.x)/2,LEFT+gap/2,RIGHT-gap/2);
+  l.x=Math.max(LEFT,m-gap/2);r.x=Math.min(RIGHT,m+gap/2)
+ }
+ function turn(f,face,cmd){
+  if(f.face===face||f.act||f.hold||f.stun||f.dash)return;
+  f.face=face;f.backAge=cmd?.m===-face?1:0;f.blocking=!f.y&&!!f.backAge
  }
  // A throw only becomes active after the entire heart has been traced. It cannot be blocked.
  function seal(g,a,b){
@@ -131,7 +167,7 @@ const Duel=(()=>{
   b.hold={age:0,owner:a.i,damage:a.boost?Heart.boostDamage:Heart.damage,dir:a.face,
     origin:a.x+a.face*54,boost:a.boost};
   clear(b);b.vx=b.vy=b.push=b.dash=b.y=b.landing=b.stun=b.blocked=b.broken=0;b.face=-a.face;
-  b.shield=120;b.buffer=null;b.immune=Heart.freeAt;b.blocking=b.walking=b.crouch=false;
+  b.shield=120;b.airReady=false;b.buffer=null;b.immune=Heart.freeAt;b.blocking=b.walking=b.crouch=false;
   b.combo=b.chain=b.chainTime=0;
  }
  function resolveThrow(g,b){
@@ -148,14 +184,29 @@ const Duel=(()=>{
   }
   if(h.age>=Heart.freeAt){b.hold=null;b.immune=7;b.backAge=0;emit(g,'rise',{i:b.i,x:b.x,y:0})}
  }
+ const shotSpeed=[10,9,0,8,0];
+ function waveHeight(id,age){
+  return id===0?132+10*Math.sin(age*.21):41+Math.abs(Math.sin((age+9)*.125))*77
+ }
+ // Reconstruct the wake from the same curve as the projectile. No per-frame
+ // history is required on a guest which only sees every other simulation tick.
+ function wake(q,back){
+  const age=q.age-back;
+  if(q.id===4){
+   const n=Math.max(0,age-(q.super?8:17));
+   return [0,q.y-(615-12*n-1.1*n*(n-1)/2)]
+  }
+  const y=q.id===1?(q.y>60?q.y+2.85*back:60):waveHeight(q.id,age);
+  return [-back*shotSpeed[q.id],q.y-y]
+ }
  function fire(g,f,b){
   const id=f.id,dir=f.face;
-  const shot={i:f.i,id,dir,age:0,super:f.boost,x:f.x+dir*112,y:f.y+121,origin:f.x,vx:dir*[10,9,0,8,0][id],
+  const shot={i:f.i,id,dir,age:0,super:f.boost,x:f.x+dir*112,y:f.y+121,origin:f.x,vx:dir*shotSpeed[id],
    r:[36,35,0,35,53][id]+(f.boost?12:0),dmg:[12,13,0,14,17][id]+(f.boost?9:0),high:false,low:false,delay:0};
   if(id===1){shot.y=f.y+113;shot.vy=-2.85}
   if(id===4){shot.x=b.x;shot.y=615;shot.vy=-12;shot.delay=f.boost?8:17}
   g.shots.push(shot);
-  emit(g,'fire',{i:f.i,id,x:shot.x,y:shot.y,super:f.boost})
+  emit(g,'fire',{i:f.i,id,x:shot.x,y:shot.y,dir,super:f.boost})
  }
  function hurtbox(f){
   const low=f.crouch||f.act==='sweep';
@@ -179,9 +230,9 @@ const Duel=(()=>{
    s.age++;
    if(s.delay>0){s.delay--;continue}
    s.x+=s.vx;
-   if(s.id===0)s.y=132+10*Math.sin(s.age*.21);
+   if(s.id===0)s.y=waveHeight(s.id,s.age);
    if(s.id===1)s.y=Math.max(60,s.y+s.vy);
-   if(s.id===3){s.y=41+Math.abs(Math.sin((s.age+9)*.125))*77;s.low=s.y<86}
+   if(s.id===3){s.y=waveHeight(s.id,s.age);s.low=s.y<86}
    if(s.id===4){s.y+=s.vy;s.vy-=1.1}
    if(s.x<-90||s.x>1370||s.age>149||(s.id===4&&s.y<24)){s.gone=true;emit(g,'poof',{x:s.x,y:s.y,i:s.i})}
   }
@@ -239,8 +290,11 @@ const Duel=(()=>{
   for(let f of g.p)take(f,cmds[f.i]||neutral());
   if(g.stop>0){g.stop--;return}
   g.tick++;if(!g.practice&&g.clock>0)g.clock--;
+  const [a,b]=g.p,order=Math.sign(b.x-a.x)||a.face;
   for(const f of g.p)advance(g,f,g.p[1-f.i],cmds[f.i]||neutral());
-  const [a,b]=g.p;pushOut(a,b);
+  pushOut(a,b,order);
+  const facing=Math.sign(b.x-a.x)||order;
+  turn(a,facing,cmds[0]);turn(b,-facing,cmds[1]);
   let batch=[];melee(g,a,b,batch);melee(g,b,a,batch);projectiles(g,batch);
   for(let hit of batch)impact(g,hit);
   seal(g,a,b);seal(g,b,a);
@@ -259,19 +313,38 @@ const Duel=(()=>{
   if(f.hold)return {};
   if(b.hold&&b.hold.age<Heart.freeAt-4)return {m:dist>210?dir:0};
   if(g.stop>0)return {...ai.order};
-  if(f.stun>0){ai.next=g.tick+1;return {m:f.blocked?-dir:0,low:f.crouch}}
+  if(f.stun>0){ai.next=g.tick+1;ai.pressure=0;return {m:f.blocked?-dir:0,low:f.crouch}}
+  const corner=x=>x<LEFT+42||x>RIGHT-42;
+  if(f.act&&f.contact&&corner(b.x)&&dist<252)ai.pressure=g.tick+26;
   if(f.act==='jab'&&f.age===8&&test([.32,.57,.83][level]))return {punch:true};
   if(f.act==='cross'&&f.age===11&&f.contact&&test([.15,.4,.7][level]))return {heavy:true};
-  if(f.y>0&&!f.act&&f.vy<4&&dist<193&&test(.25))return {kick:true};
+  if(f.y>0&&!f.act&&f.vy<2&&f.y<218&&dist<193&&test(.25))return {kick:true};
   if(g.tick<ai.next)return {...ai.order};
   let reaction=[18,11,6][level],o={m:0},cmd={};
   ai.next=g.tick+reaction+Math.floor(roll()*reaction*.66);
   let hazard=g.shots.find(s=>s.i!==i&&(s.id===4?Math.abs(s.x-f.x)<123:(f.x-s.x)*s.dir>0&&Math.abs(f.x-s.x)<300));
   if(f.act||f.dash){ai.next=g.tick+4;ai.order=o;return o}
+  // Finish real combos, then vary the corner pressure. No input reading,
+  // invulnerability or damage modifiers are needed to let a jump get out.
+  if(g.tick<ai.pressure&&corner(b.x)&&!f.y&&!hazard){
+   ai.pressure=0;
+   if(test([.93,.72,.32][level])){
+    ai.next=g.tick+[18,13,8][level];
+    ai.order={m:dist<218?-dir:0};return {...ai.order}
+   }
+  }
   if(hazard&&test([.33,.65,.9][level])){
    if(hazard.id===4){o.m=dir;cmd.dash=true}
    else if(test(.48)){cmd.jump=true;o.m=dir;}
    else{o.m=-dir;o.low=hazard.id===3}
+  }else if(!f.y&&corner(f.x)&&dist<260&&test([.18,.28,.38][level])){
+   o.m=dir;cmd.jump=true;ai.next=g.tick+26
+  }else if(f.y){
+   o.m=dist>148?dir:0;
+   if(f.airReady&&f.vy<0&&b.act&&test([.05,.18,.29][level]))cmd.jump=true
+  }else if(b.y>173&&dist<284){
+   // Hold position or walk under. Retarget on the next reaction, not every frame.
+   o.m=dist>120&&test(.42)?dir:0
   }else if(b.act==='charm'&&b.age>=15&&b.age<Heart.catchAt&&dist<Heart.reach(b)&&test([.025,.06,.10][level])){
    if(dist<209&&b.age<35)cmd.punch=true;else cmd.jump=true;
   }else if(b.act&&dist<265&&test([.2,.51,.74][level])){o.m=-dir;o.low=b.act==='sweep'}
@@ -309,6 +382,6 @@ const Duel=(()=>{
   if(f.walking)return ['walk',Math.floor(f.stride)%8];
   return ['idle',Math.floor((t+f.i*14)/7)%8]
  }
- return {version:'2.0',W,H,FLOOR,LEFT,RIGHT,LIMIT,CD,DIST,cast,attackNames,moves,make,step,bot,hitbox,hurtbox,pose,clamp,neutral};
+ return {version:'2.0',W,H,FLOOR,LEFT,RIGHT,LIMIT,CD,DIST,CEILING,cast,attackNames,moves,make,step,bot,hitbox,hurtbox,pose,clamp,neutral,wake};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Duel;

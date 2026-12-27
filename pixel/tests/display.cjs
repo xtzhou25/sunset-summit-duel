@@ -104,7 +104,7 @@ async function run(){
  const padX=name=>S.pads.find(p=>p[0]===name)[1];
  p('down',padX('cast'),574,3);tick();p('up',padX('cast'),574,3);assert.equal(S.game.p[0].act,'charm');
  tick(140);assert.equal(S.game.p[1].life,82);
- F.retry();p('down',S.stickX+55,555,1);tick(30);p('down',padX('punch'),608,4);tick();
+ F.retry();p('down',S.stickX+55,555,1);tick(30);p('down',padX('punch'),S.pads.find(b=>b[0]==='punch')[2],4);tick();
  assert.ok(S.held[0].right&&S.held[0].punch);resize(844,390);tick(2);
  assert.ok(!S.joy&&!S.held[0].right&&!S.held[0].punch);assert.equal(S.display.rotated,false);
  resize(390,844);F.layout();assert.equal(S.display.portrait,true);assert.equal(S.joy,null);

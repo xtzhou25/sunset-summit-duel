@@ -98,7 +98,8 @@ async function main(){
  const phone=await host({mobile:true});phone.F.mode(3);phone.F.pick(2);phone.F.start();phone.tick(87);
  phone.point('pointerdown',1193,574,8);phone.tick();phone.point('pointerup',1193,574,8);
  assert.equal(phone.S.game.p[0].act,'charm');phone.tick(140);assert.equal(phone.S.game.p[1].life,82);
- phone.F.retry();phone.point('pointerdown',193,555,4);phone.tick(31);phone.point('pointerdown',967,607,5);phone.tick();phone.point('pointerup',967,607,5);phone.point('pointerup',193,555,4);phone.tick(20);
+ const [,punchX,punchY]=phone.S.pads.find(p=>p[0]==='punch');
+ phone.F.retry();phone.point('pointerdown',193,555,4);phone.tick(31);phone.point('pointerdown',punchX,punchY,5);phone.tick();phone.point('pointerup',punchX,punchY,5);phone.point('pointerup',193,555,4);phone.tick(20);
  assert.ok(phone.S.game.p[1].life<100);yes('simulated landscape multitouch joystick and skill');
  console.log(passed,'mode tests passed')
 }

@@ -4,13 +4,14 @@
 const assert=require('node:assert/strict'),host=require('./host.cjs'),fs=require('node:fs'),path=require('node:path');
 const songs=[0,1,2].map(i=>fs.readFileSync(path.join(__dirname,'../assets/track'+i+'.mp3')));
 const meow=fs.readFileSync(path.join(__dirname,'../assets/meow.wav'));
+const gong=fs.readFileSync(path.join(__dirname,'../assets/gong.wav'));
 const lengths=[60,60,3141818/48000];
 const next=()=>new Promise(r=>setImmediate(r));
 const approx=(n,target)=>assert.ok(Math.abs(n-target)<.00001,n+' vs '+target);
 let count=0;
 function pass(s){count++;console.log('OK '+s)}
 function sound({hold=false,padding=false}={}){
- const m={voices:[],voiceDecodes:0,voiceFetch:0,resumes:0,plays:[],ramps:[],fetches:[],decoded:[],requests:[],padding,error:false};
+ const m={gongs:[],gongDecodes:0,voices:[],voiceDecodes:0,voiceFetch:0,resumes:0,plays:[],ramps:[],fetches:[],decoded:[],requests:[],padding,error:false};
  class Param{
   constructor(){this.value=1}
   cancelScheduledValues(){}
@@ -22,7 +23,7 @@ function sound({hold=false,padding=false}={}){
  class Node {
   constructor(){this.gain=new Param;this.frequency=new Param;this.Q={};this.pan={}}
   connect(){} disconnect(){}
-  start(t,offset){if(this.buffer?.voice)m.voices.push(this);if(this.loop){m.plays.push(this);this.at=t;this.offset=offset}}
+  start(t,offset){if(this.buffer?.gong)m.gongs.push(this);if(this.buffer?.voice)m.voices.push(this);if(this.loop){m.plays.push(this);this.at=t;this.offset=offset}}
   stop(t){this.stopped=t}
  }
  class Context{
@@ -33,6 +34,9 @@ function sound({hold=false,padding=false}={}){
   createBiquadFilter(){return new Node}
   createBuffer(c,n){return {getChannelData(){return new Float32Array(n)}}}
   decodeAudioData(bytes,ok,fail){
+   if(gong.equals(Buffer.from(bytes))){
+    m.gongDecodes++;ok({gong:true,duration:1.28});return
+   }
    if(meow.equals(Buffer.from(bytes))){
     m.voiceDecodes++;
     if(m.noVoice)fail(Error('mock WAV error'));else ok({voice:true,duration:.479625});
@@ -47,6 +51,7 @@ function sound({hold=false,padding=false}={}){
  }
  m.audio={AudioContext:Context,async fetch(file,opts){
   assert.equal(opts.credentials,'omit');
+  if(file==='assets/gong.wav')return {ok:true,async arrayBuffer(){return Uint8Array.from(gong).buffer}};
   if(file==='assets/meow.wav'){
    m.voiceFetch++;return {ok:true,async arrayBuffer(){return Uint8Array.from(meow).buffer}}
   }
@@ -202,7 +207,16 @@ function storage(){const map=new Map();return {getItem(k){return map.get(k)},set
  guest.key('KeyN');await next();
  dispatch('begin',{side:1,ids:[0,4],stage:0,names:['A','B']});await next();
  const emitter=sound(),a=await host({audio:emitter.audio});
- a.F.mode(2);a.F.pick(0);a.F.side(1);a.F.pick(4);a.key('Enter');await next();a.tick(92);
+ a.F.mode(2);a.F.pick(0);a.F.side(1);a.F.pick(4);a.key('Enter');await next();
+ const send=i=>dispatch('frame',a.app.NetFrames.pack(a.S,i,[]));
+ a.tick(54-a.S.age);send(1);assert.equal(remote.gongs.length,0);assert.equal(emitter.gongs.length,0);
+ a.key('Escape');a.tick(16);assert.equal(a.S.age,54);a.key('Escape');
+ assert.equal(a.S.age,55);assert.equal(emitter.gongs.length,1);
+ a.tick(3);send(2);send(2);send(3);assert.equal(remote.gongs.length,1);
+ a.tick(34);send(4);assert.equal(a.S.phase,'fight');assert.equal(guest.S.phase,'fight');
+ assert.equal(remote.gongs.length,1);assert.equal(emitter.gongs.length,1);
+ assert.equal(emitter.gongDecodes,1);assert.equal(remote.gongDecodes,1);
+ pass('one gong on frame 55 after pause, one on guest even across skipped and repeated packets');
  a.key('KeyO');a.tick(18);
  const snapshot=a.app.NetFrames.pack(a.S,10,a.S.game.events);
  dispatch('frame',snapshot);dispatch('frame',snapshot);
@@ -212,6 +226,12 @@ function storage(){const map=new Map();return {getItem(k){return map.get(k)},set
  guest.key('KeyM');dispatch('frame',a.app.NetFrames.pack(a.S,12,a.S.game.events));
  assert.equal(remote.voices.length,1);assert.equal(a.S.mute,false);
  pass('LAN host and guest hear one matching meow, repeated snapshots and local mute stay silent');
+ const signal=sound(),intro=await host({audio:signal.audio,html});
+ intro.F.mode(2);intro.key('Enter');await next();intro.key('KeyM');intro.tick(95);
+ assert.equal(signal.gongs.length,0);intro.key('KeyM');intro.tick(10);
+ assert.equal(signal.gongs.length,0);intro.S.game.clock=1;intro.tick(220);
+ assert.equal(intro.S.round,2);assert.equal(signal.gongs.length,1);assert.equal(signal.gongDecodes,1);
+ pass('muted start stays silent, no late gong on unmute, next round plays once');
  if(html){
   const local=sound(),c=await host({html,paint:true,audio:local.audio,mobile:true});
   c.image();assert.ok(!c.S.items.some(b=>b.name==='stage'||b.name==='stagePrev'));

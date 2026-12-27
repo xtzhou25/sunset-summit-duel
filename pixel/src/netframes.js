@@ -3,7 +3,8 @@
 const NetFrames=(()=>{
  const phases=['count','fight','finish','result'];
  const attrs='x y vx vy face life guard shield cd pop age stun stunTime dash dashDir stride blocked broken landing combo chainTime flash chain lastDmg'.split(' ');
- const toggles='boost crouch blocking walking whiff contact'.split(' ');
+ // Append flags without changing field positions or packet size.
+ const toggles='boost crouch blocking walking whiff contact airReady'.split(' ');
  const statKeys='hits blocks best breaks skill perfect maxChain'.split(' ');
  const fx=['hit','block','parry','clash','poof','land','jump','dash','seal','charm','caught','slam','rise','fire','encore','wait','swish'];
  const stat=s=>statKeys.map(k=>s[k]||0),mapBack=(keys,values)=>Object.fromEntries(keys.map((k,i)=>[k,values[i]]));
@@ -31,11 +32,13 @@ const NetFrames=(()=>{
   }
   return f
  }
+ // The sixth effect payload slot is contextual: grab success for a heart,
+ // powered cast for other events. Existing peers ignore it outside grabs.
  function pack(S,serial,events){
   const g=S.game;
   return [serial,phases.indexOf(S.phase),S.age,S.round,!!S.overlay,g.tick,g.clock,g.winner,g.reason==='TIME UP'?1:0,S.wins.slice(),S.grey.map(real),g.p.map(fighter),
     g.shots.map(q=>[q.id,q.i,real(q.x),real(q.y),q.dir,q.delay,q.age,+q.super]),S.totals.map(stat),
-    events.filter(e=>fx.includes(e.type)).slice(-32).map(e=>[fx.indexOf(e.type),e.i??0,real(e.x),real(e.y),e.dmg||0,e.dir||1,!!e.success,!!e.crushed,!!e.counter,actNames.indexOf(e.name)])]
+    events.filter(e=>fx.includes(e.type)).slice(-32).map(e=>[fx.indexOf(e.type),e.i??0,real(e.x),real(e.y),e.dmg||0,e.dir||1,!!(e.success||e.super),!!e.crushed,!!e.counter,actNames.indexOf(e.name)])]
  }
  function unpack(data,last){
   if(!Array.isArray(data)||data.length!==15)return;
@@ -53,7 +56,9 @@ const NetFrames=(()=>{
   for(let row of evs){
    if(!Array.isArray(row)||row.length!==10||!Number.isInteger(row[0])||!fx[row[0]]||![0,1].includes(row[1])||!row.slice(2,6).every(allowed)||!Number.isInteger(row[9]))return;
    const [num,i,x,y,dmg,dir,success,crushed,counter,move]=row;
-   events.push({type:fx[num],i,x,y,dmg,dir,success:!!success,crushed:!!crushed,counter:!!counter,name:actNames[move]})
+   if(dir!==1&&dir!==-1)return;
+   const heart=fx[num]==='charm';
+   events.push({type:fx[num],i,x,y,dmg,dir,success:heart&&!!success,super:!heart&&!!success,crushed:!!crushed,counter:!!counter,name:actNames[move]})
   }
   return {serial,phase:phases[phase],age,round,paused,tick,clock,winner,reason:why?'TIME UP':'K.O.',wins,grey,p,shots:bullets,events,totals:totals.map(s=>mapBack(statKeys,s))}
  }

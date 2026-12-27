@@ -3,7 +3,7 @@
 // Each web edit contains audio from both sides of the seam (the last
 // 240 ms before the start and the first 240 ms after the end). Playback is always
 // inside that region so neither encoder padding nor a JS timer enters the rhythm.
-// The meow cue and the stage loops use the same decoder in the site and the offline game.
+// The start gong, meow cue and stage loops use the same decoder in the site and the offline game.
 async function decodeGameSound(ctx,key,extension,signal){
   const path=window.BUNDLE?.[key]||'assets/'+key+'.'+extension;
   let bytes;
@@ -113,7 +113,7 @@ const Music=(()=>{
   const g=ducker.gain,t=ctx.currentTime;
   g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);
   g.linearRampToValueAtTime(ko?.35:strong?.63:.72,t+.017);
-  g.setTargetAtTime(1,t+(ko?.29:meow?.23:.085),ko?.19:.085)
+  g.setTargetAtTime(1,t+(ko?.29:meow||event==='round'?.23:.085),ko?.19:.085)
  }
  function info(){
   return {id:selected(),state:failed===selected()&&failed>=0?'error':!playing?'paused':!ctx?'unsupported':

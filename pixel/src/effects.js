@@ -1,0 +1,558 @@
+'use strict';
+// The same event and its age always produce the same drawing. No gameplay RNG,
+// timers or individual particle objects. Paint at sprite resolution, then stamp
+// the used rectangle onto the arena with nearest-neighbour sampling.
+const BattleFX=(()=>{
+ const {FLOOR,cast,clamp}=Duel;
+ const pi=Math.PI,tau=2*pi,cos=Math.cos,sin=Math.sin,sat=t=>clamp(t,0,1);
+ const cream='#fffbd9',white='#ffffff',sun='#ffdc4d',flame='#ff6b37',rose='#ff558c';
+ const aqua='#6ffaff',ice='#c4ffff',blue='#377cff',navy='#473382',ink='#311744';
+ const tickLife={hit:23,slam:24,clash:21,block:15,parry:22,poof:14,fire:15,encore:30,
+  jump:16,land:14,dash:15,seal:15,caught:28,rise:16};
+ let tile,p;
+ function stamp(g,x,y,dir,w,h,paint){
+  if(!tile){
+   tile=document.createElement('canvas');tile.width=tile.height=256;
+   p=tile.getContext('2d')
+  }
+  const a=Math.ceil(w/3),b=Math.ceil(h/3);
+  p.clearRect(0,0,a*2,b*2);p.save();p.translate(a,b);p.scale(1/3,1/3);
+  paint();p.restore();
+  g.save();g.translate(Math.round(x),Math.round(y));g.scale(dir,1);
+  g.imageSmoothingEnabled=false;
+  g.drawImage(tile,0,0,a*2,b*2,-a*3,-b*3,a*6,b*6);
+  g.restore()
+ }
+ function poly(points,c){
+  p.beginPath();p.moveTo(...points[0]);
+  for(let j=1;j<points.length;j++)p.lineTo(...points[j]);
+  p.closePath();p.fillStyle=c;p.fill()
+ }
+ function glow(x,y,r,c,power){
+  const haze=p.createRadialGradient(x,y,0,x,y,r);
+  haze.addColorStop(0,white);haze.addColorStop(.28,c);haze.addColorStop(1,c+'00');
+  p.save();p.globalAlpha*=power;p.fillStyle=haze;p.fillRect(x-r,y-r,r*2,r*2);p.restore()
+ }
+ function ring(x,y,rx,ry,c,w,start=0,end=tau,tilt=0){
+  p.beginPath();p.ellipse(x,y,rx,ry,tilt,start,end);p.lineWidth=w;p.strokeStyle=c;p.stroke()
+ }
+ function glint(x,y,r,c=cream){
+  if(r<1)return;
+  const h=r*.25;
+  poly([[x,y-r*1.24],[x+h,y-h],[x+r,y],[x+h,y+h],[x,y+r*1.24],[x-h,y+h],[x-r,y],[x-h,y-h]],c);
+  if(r>8){p.fillStyle=white;p.fillRect(x-h,y-h,2*h,2*h)}
+ }
+ function gem(x,y,r,c,core=white){
+  poly([[x,y-r],[x+r*.72,y],[x,y+r],[x-r*.72,y]],c);
+  if(r>7)poly([[x,y-r*.59],[x+r*.36,y],[x,y+r*.59],[x-r*.36,y]],core)
+ }
+ function shard(x,y,angle,length,w,c,core){
+  const dx=cos(angle),dy=sin(angle),u=dx*length,v=dy*length,a=dy*w,b=dx*w;
+  const tip=[x+u*.42,y+v*.42],tail=[x-u*.58,y-v*.58];
+  poly([tail,[x+a,y-b],tip,[x-a,y+b]],c);
+  if(core)poly([tail,[x+a*.5,y-b*.5],tip,[x-a*.18,y+b*.18]],core)
+ }
+ function ribbon(x,y,rx,ry,start,end,width,c){
+  const edge=[],inside=[];
+  for(let j=0;j<=28;j++){
+   const t=j/28,a=start+(end-start)*t,w=width*Math.pow(sin(pi*t),.72)*(.46+t*.89);
+   edge.push([x+rx*cos(a),y+ry*sin(a)]);
+   inside.push([x+(rx-w)*cos(a),y+(ry-w)*sin(a)])
+  }
+  poly(edge.concat(inside.reverse()),c)
+ }
+ function petal(x,y,r,c){
+  p.save();p.translate(x,y);p.scale(r,r);
+  poly([[-1,-.5],[-.68,-.86],[-.3,-.86],[0,-.57],[.3,-.86],[.68,-.86],[1,-.5],
+   [1,-.1],[.7,.34],[0,1],[-.7,.34],[-1,-.1]],c);
+  p.fillStyle=white;p.fillRect(-.62,-.55,.33,.26);p.restore()
+ }
+ // Carry a cast's silhouette through the impact, even when several effects overlap.
+ function candyBurst(d,tone){
+  const u=d.age/d.life,out=1-(1-u)**3;
+  p.save();p.globalAlpha*=sat((1-u)*2.6);
+  if(d.id===0){
+   // Three short claw strokes; each glints before it disappears.
+   const t=sat(d.age/13);
+   if(t<1)for(let i=-1;i<=1;i++){
+    const x=i*38+16*t,y=-i*11;
+    shard(x,y,-1.03,195*(1-t*t),11*(1-t),tone.deep);
+    shard(x,y,-1.03,183*(1-t*t),8*(1-t),tone.color,white);
+    glint(x+39*(1-t),y-68*(1-t),12*(1-t),cream)
+   }
+   for(let i=0;i<3;i++){
+    const a=.46+i*2.16;
+    p.save();p.translate(cos(a)*(75+out*90),sin(a)*(70+out*71)-u*36);
+    p.rotate(.36*sin(a));const z=.53*(1-u);p.scale(z,z);candy(0);p.restore()
+   }
+  }
+  if(d.id===1){
+   for(let i=0;i<9;i++){
+    const a=i*tau/9,r=53+(i%2?82:131)*out;
+    const x=r*cos(a),y=.78*r*sin(a)+34*u*u-55*u;
+    p.save();p.translate(x,y);p.rotate(.4*cos(a));
+    petal(0,0,(i%2?16:21)*(1-u),sun);petal(0,0,(i%2?13:17)*(1-u),rose);p.restore()
+   }
+  }
+  if(d.id===3){
+   for(let i=0;i<10;i++){
+    const a=i*2.4,r=37+out*(66+i%4*25),x=r*cos(a),y=r*sin(a)*.63-92*u;
+    const s=(12+i%3*8)*(1-u*.5),pop=.41+.058*i;
+    if(u>pop){glint(x,y,Math.max(0,11-70*(u-pop)),white);continue}
+    glow(x,y,s,tone.hi,.46);ring(x,y,s,s,tone.color,4);
+    ring(x,y,s-2,s-2,white,3,3.45,4.68);ring(x,y,s-1,s-1,aqua,3,.48,1.84);
+    glint(x-4,y-s*.68,5,white)
+   }
+  }
+  if(d.id===4){
+   for(let j=0;j<18;j++){
+    const a=j*2.4,r=32+(.44+j%4*.22)*out*168;
+    const x=cos(a)*r,y=sin(a)*r*.58+168*u*u-68*u;
+    shard(x,y,a+u*6,(1-u)*29,6*(1-u),[cream,rose,aqua,sun][j%4],cream)
+   }
+   for(let i of [-1,1]){
+    p.save();p.scale(i,1);
+    ribbon(0,8,29+out*110,25+out*15,-1.76,1.56,12*(1-u),sun);
+    shard(42+u*60,-51,-1.57,(1-u)*181,5*(1-u),tone.color,cream);
+    p.restore()
+   }
+  }
+  p.restore()
+ }
+ function groundWave(d,tone){
+  const k=d.age/d.life;
+  const r=30+(1-(1-k)**3)*146;
+  p.save();p.globalAlpha*=sat(2.5*(1-k));
+  for(let dir of [-1,1]){
+   p.save();p.scale(dir,1);
+   ribbon(0,0,r,30,-.33,1.72,7*(1-k),tone.hi);
+   for(let j=0;j<5;j++){
+    const u=j/5;
+    const x=(.44+.7*u)*r,y=-Math.sin(k*pi)*(110-u*94);
+    if(d.type==='slam'&&j%2)petal(x,y,19*(1-k),rose);
+    else shard(x,y,-.7+u*.66,59*(1-k),7*(1-k),tone.color,cream)
+   }
+   p.restore()
+  }
+  p.restore()
+ }
+ // A few long splinters leave first. Smaller stars linger on falling arcs.
+ function debris(d,n,range,palette,hearts=false){
+  const t=d.age/d.life,out=1-(1-t)**3;
+  p.save();p.globalAlpha*=sat(3*(1-t));
+  for(let j=0;j<n;j++){
+   const a=j*2.4+.46+d.id*.19,reach=range*(.48+(j*17%29)/48);
+   const r=reach*(.16+out*.85),x=cos(a)*r,y=sin(a)*r*.78+86*t*t-48*t;
+   const s=(6+j%5)*Math.min(1,1.6*(1-t)),c=palette[j%palette.length];
+   if(hearts&&j%3===0)petal(x,y,s*1.3,c);
+   else if(j%4===2)glint(x,y,s*(.5+sin(pi*sat(t*1.35)))*1.18,c);
+   else if(j%4===1)gem(x,y,s,c);
+   else shard(x,y,a+t*.44,(15+j%6*6)*(1-t),s*.49,c,cream)
+  }
+  p.restore()
+ }
+ function shock(d,tone,big){
+  const cross=d.type==='clash',slam=d.type==='slam';
+  const t=sat(d.age/(big?13:9)),out=1-(1-t)**3;
+  const size=d.super||d.crushed?1.32:big?1.08:.79;
+  const skill=d.name==='cast',cake=skill&&d.id===4;
+  const hot=cross?rose:slam?'#ff7cae':skill?tone.deep:flame;
+  const rim=cross?aqua:slam?'#ffbbd6':skill?tone.color:sun;
+  if(slam||d.name==='sweep')groundWave(d,slam?cast[3]:tone);
+  if(d.crushed)shield(d,true);
+  if(t<1){
+   p.save();p.scale(size,size);
+   p.globalAlpha=sat((1-t)*2);
+   glow(0,0,118+42*t,hot,.76);
+   // A broken pressure ring expands perpendicular to the direction of the hit.
+   const r=28+out*101;
+   if(big||cross){
+    p.save();p.rotate(.28);
+    for(let i of [0,pi]){
+     ribbon(0,0,r*.71,r,i+.03+t*.35,i+2.53+t*.35,10*(1-t)+3,tone.hi);
+     ring(0,0,r*.79,r*1.08,rim,3,i+.65,i+2.36)
+    }
+    p.restore()
+   }
+   for(let i=0;i<(big?9:6);i++){
+    const a=i*2.4-.16,dx=cos(a),dy=sin(a),len=(1-t)*(i%2?73:106)+13;
+    const k=(.34+.1*(i%3)+out*.79);
+    shard(dx*85*k,dy*89*k,a,len,6*(1-t)+3,i%3?rim:tone.color,white)
+   }
+   p.rotate(cross?.74:slam?-.35:cake?1.53:d.name==='dive'?.58:d.name==='spin'?.32:-.18);
+   const strength=(.75+.36*sat(t*6))*(1-t*t);
+   const unit=strength*(skill||slam?.84:1);
+   p.scale(unit,unit*(d.name==='sweep'||slam?.67:1));
+   const vertices=[[141,0],[39,12],[62,55],[15,32],[-8,94],[-19,31],[-83,68],[-43,13],
+    [-111,0],[-29,-13],[-65,-61],[-12,-34],[13,-112],[20,-28],[78,-62],[38,-11]];
+   for(const [k,c] of [[1.07,tone.deep],[1,hot],[.86,rim],[.64,cream],[.43,white]]){
+    p.save();p.scale(k,k);poly(vertices,c);p.restore()
+   }
+   glint(0,0,56,white);p.restore()
+  }
+  if(skill)candyBurst(d,tone);
+  debris(d,skill?7:big?18:11,177*size,[rim,white,tone.color,tone.hi,hot],slam)
+ }
+ function shield(d,broken=false){
+  const perfect=d.type==='parry',t=d.age/d.life;
+  if(broken){
+   p.save();p.globalAlpha=sat(1.4-t*2);
+   for(let i=0;i<9;i++){
+    const a=i*2.39,r=54+t*122;
+    p.save();p.translate(cos(a)*r*.62,sin(a)*r);p.rotate(a+3*t);
+    poly([[-6,-25],[15,-17],[19,21],[-12,3]],blue);
+    poly([[-4,-22],[13,-15],[16,15],[-9,3]],aqua);p.restore()
+   }
+   p.restore();return
+  }
+  const r=1-(1-t)**3;
+  p.save();p.globalAlpha=sat(3*(1-t));
+  glow(0,0,perfect?149:105,aqua,.7);
+  p.save();p.scale(.84+.2*r,.81+.23*r);
+  // Faceted curved shield. Its brightest edge faces the incoming strike.
+  const hex=[[6,-111],[40,-68],[48,47],[5,109],[-33,58],[-45,-45]];
+  poly(hex,'#253398db');p.scale(.93,.94);poly(hex,perfect?cream:aqua);
+  p.scale(.86,.92);poly(hex,'#3b65d5');
+  poly([[6,-111],[-45,-45],[-33,58],[5,109],[-7,1]],'#65d9fe');
+  poly([[6,-111],[40,-68],[-7,1]],ice);
+  poly([[-7,1],[40,-68],[48,47],[5,109]],'#477bfb');
+  poly([[-45,-45],[6,-111],[-7,1]],'#a4ffff');
+  ring(0,0,68,123,white,5,2.24,4.08);
+  p.restore();
+  if(perfect){
+   for(let j of [-1,1]){
+    p.save();p.scale(j,1);
+    ribbon(0,0,63+r*70,76+r*70,-1.32+t,1.27+t,14*(1-t),aqua);
+    for(let i=0;i<3;i++)gem((55+r*58)*cos(i*.62-.64),(72+r*65)*sin(i*.62-.64),12*(1-t),cream);
+    p.restore()
+   }
+   glint(-19,0,61*(1-t),white);
+   shard(-21,0,-.69,318*(1-t),6,cream,white)
+  }
+  for(let i=0;i<7;i++){
+   const a=1.85+i*.43,radius=(31+r*89)*(.75+.32*(i%2));
+   shard(-27+cos(a)*radius,sin(a)*radius,a,(1-t)*(i%2?49:24),6*(1-t),i%2?white:aqua,ice)
+  }
+  glint(-36,0,39*(1-t),white);p.restore()
+ }
+ // Air jump opens like a pair of little wings with a horizontal take-off ring.
+ function wings(d,tone){
+  const t=d.age/d.life,k=1-(1-t)**4;
+  p.globalAlpha=sat(1.9*(1-t));
+  glow(0,-5,102,tone.color,.51);
+  for(let side of [-1,1]){
+   p.save();p.scale(side,1);
+   p.translate(22+k*22,-2-14*k);p.rotate(.37-k*.58);
+   p.scale(.55+k*.47,1-t*.53);
+   for(let n=2;n>=0;n--){
+    p.save();p.translate(1,n*9);p.rotate(n*.25);
+    const length=(93-n*19)*(.83+.16*k);
+    const shape=[[0,2],[14,-17],[length*.59,-20],[length,-39],[length-9,-15],
+     [length*.61,-1],[24,6],[3,9]];
+    poly(shape,tone.deep);
+    p.translate(4,-1);p.scale(.89,.82);poly(shape,tone.color);
+    p.translate(2,-3);p.scale(.89,.74);poly(shape,cream);
+    p.restore()
+   }
+   p.restore()
+  }
+  const r=53+102*k;
+  ring(0,5,r,r*.18,tone.deep,8*(1-t));
+  ring(0,3,r,r*.18,tone.hi,5*(1-t)+1);
+  for(let n of [0,pi])ribbon(0,4,r+13,r*.22,n+1.6*t,n+1.6*t+2.74,7*(1-t),white);
+  gem(0,0,31*(1-t),tone.deep,tone.color);glint(0,-1,17*(1-t),white);
+  for(let i=0;i<9;i++){
+   const x=(i-4)*(20+21*k),y=(i*7%5-2)*16-44*t+17*t*t;
+   if(i%2)gem(x,y,12*(1-t),tone.color);
+   else glint(x,y,(6+i)*(1-t),cream)
+  }
+ }
+ function dust(d,tone){
+  const dash=d.type==='dash',land=d.type==='land',t=d.age/d.life,k=1-(1-t)**3;
+  p.globalAlpha=.9*sat(2.8*(1-t));
+  const r=40+k*(land?97:73);
+  if(!dash)ring(0,-1,r,6+k*11,tone.hi,6*(1-t)+1,.09,pi-.09);
+  for(let side of dash?[-1]:[-1,1]){
+   p.save();p.scale(side,1);
+   for(let i=0;i<4;i++){
+    const x=21+i*11+k*(15+17*i),y=-5-(i%2?19:5)*k;
+    const w=(1-t)*(29+(i*37%14)),h=w*(.61+.28*(i%2));
+    const puff=[[x-w,y],[x-w*.74,y-h*.63],[x-w*.32,y-h*.66],[x-w*.13,y-h],
+     [x+w*.54,y-h],[x+w*.79,y-h*.45],[x+w,y-h*.35],[x+w,y],[x+w*.6,y+h*.37],[x-w*.5,y+h*.37]];
+    poly(puff,tone.color);p.save();p.translate(-2,-4);poly(puff,cream);p.restore();
+    if(i)shard(x+17,y-(land?16:34)*k,land?-.16:-.62,w*1.46,4*(1-t),i%2?tone.hi:white)
+   }
+   if(dash){
+    for(let j=0;j<5;j++)shard(41+61*k+(j%2)*24,-49-j*27,.04,156*(1-t),5,j%2?white:tone.color)
+   }else if(!land)ribbon(4,-78,86+9*k,79,1.66,.28,11*(1-t),tone.hi);
+   glint(r+22,-20-k*23,10*(1-t),tone.hi);
+   p.restore()
+  }
+ }
+ function special(d,tone){
+  const t=d.age/d.life,k=1-(1-t)**3;
+  const heart=d.type==='caught'||d.type==='seal',big=d.type==='encore',fire=d.type==='fire';
+  const r=big?249:heart?113:fire?91:68;
+  const palette=heart?[rose,'#ffd4fc',cream,'#ff8fb8']:[tone.color,cream,tone.hi,sun];
+  if(big||heart||fire){
+   p.save();p.globalAlpha=1-t;
+   glow(0,0,r*.84,heart?rose:tone.color,.54);
+   for(let i of [0,pi]){
+    ribbon(0,0,r*(.43+k*.57),r*(.3+k*.67),i+t*2,i+t*2+2.86,14*(1-t),palette[0]);
+    ribbon(0,0,r*(.4+k*.55),r*(.27+k*.66),i+.2+t*2,i+t*2+2.81,8*(1-t),cream)
+   }
+   if(big)for(let i=0;i<13;i++){
+    const a=i*tau/13,dx=cos(a),dy=sin(a);
+    shard(dx*r*k,dy*r*k,a,(1-t)*159,13,sun,white)
+   }
+   p.restore()
+  }
+  debris(d,big?29:heart?13:9,r,palette,heart||d.id===1)
+ }
+ function add(S,e){
+  const life=tickLife[e.type];if(!life)return;
+  const f=S.game.p[e.i??0],victim=S.game.p[1-f.i];
+  if(e.type==='fire'&&f.id===4)return;
+  const guard=e.type==='parry'||e.type==='block',air=e.type==='jump'&&e.y>0;
+  const under=!air&&['jump','land','dash','rise','encore','fire'].includes(e.type);
+  const x=guard?victim.x-e.dir*76:e.x,y=guard?FLOOR-(victim.crouch?83:132):FLOOR-(e.type==='encore'?154:e.y||0);
+  const big=e.type==='clash'||e.type==='slam'||!!e.crushed||!!e.super||e.dmg>=12;
+  S.fx.push({type:e.type,id:f.id,i:f.i,x,y,dir:e.dir||1,name:e.name,super:!!e.super,
+   crushed:e.crushed,big,age:0,life:air?23:life,air,under})
+ }
+ function draw(g,d,reduced,f,other){
+  const tone=cast[d.id],hit=d.type==='hit'||d.type==='slam'||d.type==='clash';
+  const guard=d.type==='parry'||d.type==='block';
+  if(reduced&&!(hit||guard||d.air||d.type==='caught'))return;
+  const radius=reduced?85:d.type==='encore'?367:hit?(d.big?285:201):197;
+  // Let the opening wings follow the first part of the impulse, then trail off.
+  const lift=d.air?clamp(d.y-(FLOOR-f.y)-8,0,62):0;
+  const shift=d.air?clamp(f.x-d.x,-46,46):0;
+  stamp(g,d.x+shift,d.y-lift,d.dir,radius,radius,()=>{
+   if(reduced){
+    p.globalAlpha=1-d.age/d.life;
+    if(d.air)ring(0,0,63,11,tone.hi,7);
+    else if(guard)ring(0,0,31,66,d.type==='parry'?white:aqua,8,1.77,4.56);
+    else if(hit)glint(0,0,d.big?45:30,d.crushed?rose:sun);
+    else petal(0,0,25,rose);
+   }else if(hit)shock(d,tone,d.big);
+   else if(guard)shield(d);
+   else if(d.air){
+    wings(d,tone);
+    // Keep the opponent's eyes visible through a jump directly overhead.
+    const x=(other.x-d.x-shift)*d.dir,y=FLOOR-other.y-218-(d.y-lift);
+    if(Math.abs(x)<228&&Math.abs(y)<110){
+     p.globalCompositeOperation='destination-out';p.globalAlpha=1;
+     p.translate(x,y);p.scale(1.36,.81);glow(0,0,85,white,.92)
+    }
+   }
+   else if(d.type==='jump'||d.type==='dash'||d.type==='land')dust(d,tone);
+   else special(d,tone)
+  })
+ }
+ // Strike trails use move age, so hit-stop holds the sweep with the limb.
+ function strike(g,f,reduced){
+  const name=f.act;
+  if(!name||name==='charm'||name==='cast'||reduced)return;
+  const [prep,live]=Duel.moves[name],age=f.age-prep;
+  if(age< -3||age>=live+4)return;
+  const tone=cast[f.id],t=(age+3)/(live+7),swell=sat((age+4)/4);
+  const punch=name==='jab'||name==='cross'||name==='heavy';
+  const px=f.x+f.face*92,py=FLOOR-f.y-115;
+  stamp(g,px,py,f.face,244,218,()=>{
+   p.translate(-92,115);p.globalAlpha=.97*swell*sat((1-t)*2);
+   if(punch){
+    const heavy=name==='heavy',reach=Duel.moves[name][8],y=-Duel.moves[name][9];
+    p.translate(reach*swell,y);p.rotate(-.11);
+    glow(-26,0,72,tone.color,.6);
+    for(let i=-2;i<=2;i++){
+     const x=-43+i*7+t*44,y=i*(heavy?17:12),w=(heavy?159:101)*(1-.11*Math.abs(i));
+     shard(x,y,0,w,heavy?8:5,tone.deep);
+     shard(x,y-2,0,w*.97,heavy?7:4,tone.color,cream)
+    }
+    ribbon(-48,0,68,heavy?51:32,-1.32+.42*t,1.57+.32*t,heavy?18:11,tone.hi);
+    if(heavy)glint(12,9-26*t,16,white)
+   }else{
+    const spin=name==='spin',low=name==='sweep',down=name==='dive';
+    const len=spin?2.97:low?1.84:down?1.25:1.59;
+    const a=(low?.12:down?-.38:spin?-.24:-.64)+(spin?1.35:.91)*t;
+    const rx=spin?186:177,ry=low?58:spin?133:136;
+    const y=low?-58:down?-63:spin?-116:-101;
+    const w=spin?39:31,head=a+(down?.77:.46),tail=head-len*swell;
+    ribbon(0,y,rx+6,ry+6,tail-.04,head+.06,w+9,tone.deep);
+    ribbon(0,y,rx+4,ry+3,tail,head,w+1,tone.color);
+    ribbon(0,y,rx,ry,tail+.24,head-.02,w*.59,cream);
+    ribbon(0,y,rx+15,ry+17,tail-.21,head-.37,7,tone.hi);
+    if(spin)ribbon(0,y,rx-42,ry-31,tail+.79,head+.3,9,tone.hi);
+    for(let j=0;j<6;j++){
+     const u=tail+(head-tail)*(j/7);
+     glint((rx+16+j%3*8)*cos(u),y+(ry+16+j%3*8)*sin(u),4+j%3*3,j%2?tone.hi:white)
+    }
+   }
+  })
+ }
+ // Small hand-pixelled candy sprites. Units inside this function are sprite pixels.
+ function candy(id){
+  const box=(x,y,w,h,c)=>{p.fillStyle=c;p.fillRect(x,y,w,h)};
+  function disk(x,y,rx,ry,c){
+   for(let j=-ry;j<=ry;j++){
+    const k=Math.round(rx*Math.sqrt(1-(j/(ry+.2))**2));
+    box(x-k,y+j,2*k+1,1,c)
+   }
+  }
+  p.save();p.scale(3,3);
+  if(id===0){
+   const toe=[[-10,-4],[-4,-9],[4,-9],[10,-4]];
+   for(const [pad,c] of [[2,ink],[1,'#8040c6'],[0,'#d285ff']]){
+    for(const [x,y] of toe)disk(x,y,2+pad,3+pad,c);
+    for(const d of [-1,1])disk(4*d,6,5+pad,4+pad,c);
+    disk(0,3,6+pad,5+pad,c)
+   }
+   for(const [x,y] of toe){box(x-1,y-2,2,2,cream);box(x,y+1,2,2,'#fbb4ff')}
+   disk(-1,3,5,4,'#ffbefa');
+   for(const [i,k] of [4,5,5,4,3,2,1].entries())box(-k,2+i,k*2+1,1,white);
+   box(0,2,1,1,'#dd84f4');box(-1,1,3,1,'#ffbefa')
+  }else if(id===1){
+   for(const [z,c] of [[13,ink],[11,sun],[9,'#cc3658'],[8,'#ff6597']]){
+    const r=Math.floor(z*.56);
+    for(const d of [-1,1])disk((z-r)*d,-Math.floor(z*.31),r,r,c);
+    for(let i=0;i<=z;i++){const k=z-i;box(-k,i,2*k+1,1,c)}
+   }
+   disk(-4,-4,3,2,'#ffadc6');box(-5,-6,3,2,white);box(-7,-4,2,3,cream);
+   box(2,-5,3,1,'#ffbdd0');box(0,1,1,4,cream);box(-1,2,3,1,cream)
+  }else if(id===3){
+   for(const [r,c] of [[9,ink],[8,'#bf3569'],[7,'#ff6995']]){
+    for(const d of [-1,1])disk(d*4,0,r,r+1,c);disk(0,4,r-1,r-1,c)
+   }
+   disk(-4,-2,6,6,'#ffabb3');disk(4,-2,6,5,'#ff8aaa');
+   box(-7,-6,4,2,cream);box(-9,-4,2,3,cream);
+   box(0,-7,1,4,'#e14f7a');box(1,-3,1,3,'#ee5c80');box(5,5,3,1,'#ffc8be');
+   box(-1,-12,3,5,ink);box(-3,-13,3,2,ink);
+   disk(6,-10,6,3,ink);disk(6,-10,5,2,'#31aa76');box(9,-13,4,2,ink);
+   box(4,-11,5,1,'#e1ff91');box(2,-10,4,1,'#97e776')
+  }else if(id===4){
+   box(-17,-9,35,22,ink);box(-15,-7,31,18,'#e77b2c');
+   box(-15,-6,31,5,'#ffe083');box(-15,1,31,3,cream);box(-15,5,31,3,'#ffb543');
+   box(-15,9,31,1,'#ffdc76');box(-15,4,31,1,'#ff9f42');box(13,-5,3,14,'#a238494c');
+   for(let j=-2;j<=2;j++){
+    const x=j*6,y=-8+Math.abs(j)%2;
+    disk(x,y,5,5,ink)
+   }
+   for(let j=-2;j<=2;j++){
+    const x=j*6,y=-8+Math.abs(j)%2;
+    disk(x,y,4,4,cream);disk(x-1,y-1,3,2,white);
+    box(x-1,y+1,2,3,j%2?rose:'#e88927');
+    if(j%2)box(x+1,y+2,2,5,cream)
+   }
+   disk(1,-15,6,5,ink);disk(1,-15,4,4,'#ed345d');
+   box(-2,-17,2,2,cream);box(2,-14,1,1,cream);
+   box(-3,-21,9,3,ink);box(1,-22,4,3,'#247966');box(0,-21,3,1,'#a1f188')
+  }
+  p.restore()
+ }
+ function halo(g,f,reduced){
+  if(f.act!=='charm'||f.age<HeartMove.protectedAt||f.age>HeartMove.catchAt)return;
+  const t=reduced?0:(f.age-HeartMove.protectedAt)/(HeartMove.catchAt-HeartMove.protectedAt);
+  stamp(g,f.x,FLOOR-f.y-158,f.face,191,202,()=>{
+   p.globalAlpha=.84;
+   const c=f.boost?sun:aqua;
+   for(let j=0;j<4;j++){
+    const start=j*pi*.5+t;
+    ribbon(0,0,132,167,start,start+1.26,7,c);
+    ribbon(0,0,138,173,start+.32,start+1.39,3,white);
+    const x=130*cos(start),y=166*sin(start);
+    gem(x,y,11,c);
+    if(!reduced)glint(x,y,8,white);
+    petal(131*cos(start+.86),165*sin(start+.86),7,rose)
+   }
+  })
+ }
+ function marker(g,q,reduced){
+  const k=1-q.delay/(q.super?8:17),w=q.super?101:84;
+  stamp(g,q.x,FLOOR-181,1,156,225,()=>{
+   p.translate(0,181);glow(0,-8,w,rose,.64);
+   ring(0,0,w,15,ink,10);ring(0,0,w,15,rose,6);
+   ring(0,0,w,15,cream,5,-pi*.5,tau*k-pi*.5);
+   ring(0,0,w*(1.43-.41*k),23-7*k,sun,3);
+   for(let n of [-1,1]){
+    p.save();p.scale(n,1);
+    const x=w*(1.3-.3*k);
+    poly([[x,-14],[x+16,-24],[x+16,-4]],cream);
+    if(q.delay&&!reduced)for(let i=0;i<7;i++){
+     const y=-30-i*46+Math.round(k*46);
+     shard(w*.59,y,pi*.5,30,3,'#ffc5a669');
+     if(i%3===0)glint(w*.54,y,6,cream)
+    }
+    p.restore()
+   }
+   if(!q.delay)return;
+   p.translate(0,-363+Math.round(21*k));
+   gem(0,0,51,ink,rose);gem(0,0,45,sun,'#c32850');gem(0,0,34,'#c32850','#c32850');
+   p.fillStyle=white;p.fillRect(-4,-20,9,23);p.fillRect(-4,8,9,9)
+  })
+ }
+ function shot(g,q,reduced){
+  if(q.id===4)marker(g,q,reduced);
+  if(q.delay)return;
+  const tone=cast[q.id],cake=q.id===4,boost=q.super,scale=boost?1.27:1;
+  const length=Math.min(cake?8:18,q.age-(cake?(boost?8:17):0));
+  stamp(g,q.x,FLOOR-q.y,q.dir,cake?135:236,cake?317:193,()=>{
+   // Taper the wake toward earlier positions, including each peach bounce.
+   if(!reduced&&length>0){
+    const trail=[];
+    for(let i=0;i<=length;i++)trail.push(Duel.wake(q,i));
+    for(const [w,c] of [[42,tone.deep+'73'],[31,tone.color+'e5'],[14,tone.hi],[6,cream]]){
+     const a=[],b=[];
+     for(let i=0;i<trail.length;i++){
+      const [x,y]=trail[i],r=w*scale*(1-i/length);
+      a.push([x+(cake?r:0),y+(cake?0:r)]);b.push([x-(cake?r:0),y-(cake?0:r)])
+     }
+     poly(a.concat(b.reverse()),c)
+    }
+    for(let j=0;j<8;j++){
+     const s=(j*11+q.age)%(length+1),[x,y]=trail[s],u=s/length;
+     const drift=(j%2?1:-1)*(27+9*(j%3))*(.68+u*.52);
+     const px=cake?x+drift:x,py=cake?y:y+drift,r=11*(1-u*.68);
+     if(cake)shard(px,py,pi*.5,40,r*.43,j%3?cream:rose);
+     else if(q.id===1&&j%2)petal(px,py,r,j%3?rose:cream);
+     else if(q.id===3){ring(px,py,r,r,'#ffe9fa',3);glint(px-3,py-4,4,white)}
+     else if(j%2)gem(px,py,r,tone.color);
+     else glint(px,py,r,cream)
+    }
+   }
+   p.scale(scale,scale);glow(0,0,cake?93:73,tone.color,.72);
+   if(boost){
+    p.save();
+    if(!reduced)p.rotate(q.age*.15);
+    const r=cake?77:57;
+    for(let j=0;j<6;j++){
+     const a=j*pi/3;
+     ring(0,0,r,r,sun,4,a+.1,a+.82);
+     glint(cos(a)*r,sin(a)*r,8,cream)
+    }
+    p.restore()
+   }
+   candy(q.id);
+   if(!reduced)glint(cake?36:24,cake?-32:-25,10+sin(q.age*.28)*5,white)
+  })
+ }
+ function gather(g,f,reduced){
+  if(f.act!=='cast'||f.age>=Duel.moves.cast[0])return;
+  const tone=cast[f.id],k=f.age/Duel.moves.cast[0];
+  stamp(g,f.x+f.face*69,FLOOR-f.y-126,f.face,134,134,()=>{
+   const r=93-k*63;
+   glow(0,0,30+k*45,tone.color,k*.9);
+   if(!reduced){
+    for(let j=0;j<6;j++){
+     const a=j*pi/3+k*2.5;
+     ribbon(0,0,r,r,a,a+.69,6,tone.hi);
+     const x=cos(a)*(r+10),y=sin(a)*(r+10);
+     if(f.id===1&&j%2)petal(x,y,10,rose);
+     else glint(x,y,9,j%2?tone.hi:cream)
+    }
+   }
+   glint(0,0,9+k*23,f.boost?sun:tone.color);glint(0,0,3+k*17,white)
+  })
+ }
+ return {add,draw,strike,shot,gather,halo}
+})();

@@ -30,10 +30,16 @@ body[data-view=rotated] #surface{--wide:var(--safe-h);--high:var(--safe-w);trans
 #portrait{display:none;margin-top:12px;border:2px solid #ffe795;border-radius:7px;font:700 16px/1.3 "Microsoft YaHei",sans-serif;min-height:44px;padding:9px 28px;background:#ffce52;color:#2d1539;box-shadow:0 4px #b35e38;touch-action:manipulation}
 body[data-view=portrait] #portrait{display:block}
 #pad{display:none;touch-action:none}
-#pad button{color:white;touch-action:none;border:2px solid #fbe2fe;font:700 clamp(14px,3.6vw,21px) sans-serif;border-radius:25%;width:min(16vw,15vh);height:min(15vw,13vh);background:#633eaa;box-shadow:0 .8vw #2a1941}
+#pad button{padding:0;white-space:nowrap;color:white;touch-action:none;border:2px solid #fbe2fe;font:700 clamp(14px,3.6vw,21px) sans-serif;border-radius:25%;width:min(14.4vw,15vh);height:min(14vw,13vh);background:#633eaa;box-shadow:0 .8vw #2a1941}
 #pad button[data-hold]{background:#ee668b}
-#pad button.press{background:#ffdc69;color:#311335;transform:translateY(2px)}
-body[data-view=portrait].play #pad{width:97%;display:grid;grid-template-columns:repeat(5,1fr);gap:2.4vw 1vw;place-items:center;padding:3vw 0}
+#pad [data-key=punch]{grid-column:4}
+#pad [data-key=punch],#pad [data-key=heavy]{background:#c0437f}
+#pad [data-key=cast]{background:#ffda51;color:#251536}
+#pad .up,#pad #jumpPad{background:#6ef4dc;color:#20143b;border-color:#d4fff9;font-weight:900}
+#pad #jumpPad[data-state=ready]{font-size:clamp(12px,3.75vw,21px);background:#fff095;border-color:#fff9e4}
+#pad #jumpPad[data-state=used]{background:#66597e;color:#e1d6ff;border-color:#b9a5da}
+#pad #jumpPad.press,#pad button.press{background:#ffdc69;color:#311335;transform:translateY(2px)}
+body[data-view=portrait].play #pad{width:97%;display:grid;grid-template-columns:repeat(6,1fr);gap:2.4vw 1vw;place-items:center;padding:3vw 0}
 body[data-view=portrait].play #shell{width:min(var(--wide),calc(var(--high) * 0.85))}
 </style></head>
 <body>
@@ -43,7 +49,13 @@ body[data-view=portrait].play #shell{width:min(var(--wide),calc(var(--high) * 0.
 <canvas id="arena" width="1280" height="720" aria-label="决战日不落之巅 2.0 像素安可。用 A D 选择，回车对战，H 查看操作。" tabindex="0"></canvas>
 <div id="boot"><strong>★ MIRUGUMI ★</strong><div id="bar"><div></div></div><div id="note">正在布置舞台…</div></div>
 </main>
-<div id="pad" aria-label="触控按键"><button data-key="left" data-hold>←</button><button data-key="jump" data-hold>跳</button><button data-key="right" data-hold>→</button><button data-key="punch">连拳</button><button data-key="kick">飞踢</button><button data-key="dash" data-hold>冲刺</button><button data-key="low" data-hold>蹲</button><button data-key="heavy">重拳</button><button data-key="spin">回旋</button><button data-key="cast">专属</button></div>
+<div id="pad" aria-label="触控按键">
+ <button data-key="dash" data-hold>冲刺</button><button data-key="jump" class="up" aria-label="上，跳跃">↑</button>
+ <button data-key="punch">连拳</button><button data-key="heavy">重拳</button>
+ <button id="jumpPad" data-key="jump" aria-label="跳跃，空中再按一次二段跳">跳</button>
+ <button data-key="left" data-hold>←</button><button data-key="low" data-hold>↓</button><button data-key="right" data-hold>→</button>
+ <button data-key="kick">飞踢</button><button data-key="spin">回旋</button><button data-key="cast">专属</button>
+</div>
 <button type="button" id="portrait" aria-label="切换到横屏游玩">切换横屏</button>
 </div>
 <noscript>请在启用了 JavaScript 的浏览器中打开本游戏。</noscript>
@@ -58,6 +70,8 @@ body[data-view=portrait].play #shell{width:min(var(--wide),calc(var(--high) * 0.
 <script src="src/playback.js"></script>
 <script src="src/music.js"></script>
 <script src="src/audio.js"></script>
+<script src="src/opener.js"></script>
+<script src="src/effects.js"></script>
 <script src="src/draw.js"></script>
 <script src="src/lan.js"></script>
 <script src="src/netframes.js"></script>

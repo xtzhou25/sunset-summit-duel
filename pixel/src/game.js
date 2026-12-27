@@ -11,14 +11,17 @@
   mute:option('mute',false),reduced:option('reduced',matchMedia('(prefers-reduced-motion: reduce)').matches),
   skins:cast.map((_,id)=>choice('skin'+id,0,0,Wardrobe.names.length-1)),skinDraft:0,skinSide:0,skinPose:0,
   page:0,sweets:false,option:0,stage:0,arena:0,level:1,dummy:0,touch:matchMedia('(pointer: coarse)').matches,boxes:false,
-  held:[{},{}],pads:[['dash',302,611,46,'冲刺'],['punch',967,608,50,'拳'],['kick',1077,598,49,'踢'],['heavy',1011,494,48,'重拳'],['spin',1121,479,47,'回旋'],['cast',1190,574,52,'专属']],
+  held:[{},{}],pads:[
+   ['dash',302,611,46,'冲刺'],['punch',934,482,50,'拳'],['heavy',1056,466,49,'重拳'],['jump',1188,436,58,'跳'],
+   ['kick',950,608,50,'踢'],['spin',1070,598,49,'回旋'],['cast',1190,574,52,'专属']
+  ],
   joy:null,game:null,round:1,wins:[0,0],grey:[100,100],wait:[0,0],fx:[],shake:0,light:0,encore:0,encoreSide:0,leg:0,tour:[],totals:[],notice:null
  };
  FX.mute(S.mute);
  const keys=new Map(),points=new Map(),pads=[new Set(),new Set()];
  let edges=[{},{}],actions=[[],[]],tap=[{},{}],lastActive=0,ready=false,touchJoy=null,prior=null,paint=true;
  const active=()=>S.phase==='fight'||S.phase==='count';
- function change(phase){S.phase=phase;S.age=0;S.overlay=null;prior=null;release();paint=true;refreshPad()}
+ function change(phase){S.phase=phase;S.age=0;if(phase==='count')S.rang=false;S.overlay=null;prior=null;release();paint=true;refreshPad()}
  let blurred=false;
  const battleTrack=()=>S.fixed>=0?S.fixed:S.phase==='menu'?S.stage:S.arena;
  function score(){
@@ -52,6 +55,10 @@
   S.grey=[100,100];S.wait=[0,0];S.fx=[];S.shake=S.light=S.encore=0;
   change(skip?'fight':'count');if(skip)S.age=180;
   if(S.net){client.round=S.round;client.resetInput()}
+ }
+ // Detect crossing the contact frame. LAN snapshots can skip individual ticks.
+ function gong(){
+  if(!S.rang){S.rang=true;FX.play('round')}
  }
  function commence(){
   S.round=1;S.wins=[0,0];S.totals=[total(),total()];
@@ -97,7 +104,9 @@
    if(data.phase==='count')FX.play('go');
    if(data.phase==='result')client.finish(data.winner)
   }
-  S.age=data.age;S.wins=data.wins;S.grey=data.grey;S.totals=data.totals;
+  S.age=data.age;
+  if((S.phase==='count'&&S.age>=RoundIntro.strike)||(S.phase==='fight'&&S.age<5))gong();
+  S.wins=data.wins;S.grey=data.grey;S.totals=data.totals;
   g.shots=data.shots;g.clock=data.clock;g.tick=data.tick;g.winner=data.winner;g.reason=data.reason;
   for(let i=0;i<2;i++)Object.assign(g.p[i],data.p[i]);
   if(!!S.overlay!==data.paused)remotePause(data.paused);
@@ -205,12 +214,13 @@
   }
  };
  function down(i,k){
-  if(k==='left'||k==='right'){
+  const f=S.game?.p[S.net?.side||i];
+  if((k==='left'||k==='right')&&!f?.y){
    if(S.time-(tap[i][k]??-Infinity)<=13){edges[i].dash=true;tap[i][k]=-Infinity}
    else tap[i][k]=S.time;
   }
   // Preserve tap order even if all three combo inputs land between animation frames.
-  if(['punch','kick','heavy','spin','cast'].includes(k)){
+  if(['jump','punch','kick','heavy','spin','cast'].includes(k)){
    if(actions[i].length<4)actions[i].push(k);
   }else edges[i][k]=true;
  }
@@ -230,7 +240,7 @@
   return {m:Number(!!(h.right||t.right))-Number(!!(h.left||t.left)),jump:!!t.jump,low:!!(h.low||t.low),
      punch:!!t.punch,kick:!!t.kick,heavy:!!t.heavy,spin:!!t.spin,cast:!!t.cast,dash:!!t.dash}
  }
- const p1={KeyA:'left',KeyD:'right',KeyS:'low',KeyW:'jump',Space:'jump',KeyJ:'punch',KeyK:'kick',KeyL:'heavy',KeyI:'spin',KeyO:'cast',ShiftLeft:'dash',ShiftRight:'dash'};
+ const p1={KeyA:'left',KeyD:'right',KeyS:'low',KeyW:'jump',Space:'jump',KeyU:'jump',KeyJ:'punch',KeyK:'kick',KeyL:'heavy',KeyI:'spin',KeyO:'cast',ShiftLeft:'dash',ShiftRight:'dash'};
  const p2={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'low',ArrowUp:'jump'};
  for(let n=0;n<6;n++)p2['Digit'+n]=p2['Numpad'+n]=['dash','punch','kick','heavy','spin','cast'][n];
  function uiKey(key){
@@ -278,7 +288,7 @@
    if(S.mode===3){
     if(key==='KeyB')F.boxes();if(key==='KeyR')F.retry();if(key==='KeyT')F.setting(1)
    }
-   if(!S.net&&key==='Enter'&&S.phase==='count')S.age=84
+   if(!S.net&&key==='Enter'&&S.phase==='count')S.age=RoundIntro.frames-1
   }else if(!S.net&&S.phase==='finish'&&ok)S.age=124
  }
  window.addEventListener('keydown',e=>{
@@ -325,7 +335,9 @@
   const j=S.joy;if(!j)return;
   const dx=p.x-j.x,dy=p.y-j.y,r=Math.min(1,64/(Math.hypot(dx,dy)||1));
   j.dx=dx*r;j.dy=dy*r;
-  if(j.dy<-24&&!j.up)down(0,'jump');j.up=j.dy<-24
+  // Separate press/release thresholds keep a held diagonal from spending jump two.
+  if(j.dy<=-33&&!j.up){j.up=true;down(0,'jump')}
+  if(j.dy>=-15)j.up=false
  }
  function pointerStart(e){
   if(!ready||S.lobby||e.button>0)return;
@@ -339,7 +351,7 @@
   S.pointer=xy(e);const p=S.pointer,region=hit(p);
   if(region)points.set(id,{item:region.name});
   else if(S.touch&&!S.display.portrait&&S.phase==='fight'&&!S.overlay){
-   let b=S.pads.find(([,x,y,r])=>Math.hypot(x-p.x,y-p.y)<r+10);
+   let b=S.pads.find(([,x,y,r])=>Math.hypot(x-p.x,y-p.y)<r+9);
    if(b){points.set(id,{key:b[0]});down(0,b[0])}
    else if(p.x<S.stickX+350&&p.y>255&&touchJoy===null){touchJoy=id;S.joy={x:S.stickX,y:555,dx:0,dy:0};moveJoy(p)}
   }
@@ -349,7 +361,7 @@
   if(e.type==='pointerup'&&ready&&!S.lobby)FX.arm();
   const id=e.pointerId,pt=points.get(id);points.delete(id);
   if(touchJoy===id){touchJoy=null;S.joy=null}
-  if(pt?.key&&pt.el)pt.el.classList.remove('press');
+  if(pt?.key&&pt.el&&![...points.values()].some(p=>p.el===pt.el))pt.el.classList.remove('press');
   if(pt?.item&&e.type==='pointerup'){
    S.pointer=xy(e);let target=hit(S.pointer);if(target?.name===pt.item){
     if(/^(?:card[0-4]|mode[0-3]|skins[01]|start|train|music|disc[0-2])$/.test(pt.item))display.gesture(e.pointerType);
@@ -384,16 +396,16 @@
    }
   }
  }
- function burst(x,y,c,qty,amount=1){
-  for(let i=0;i<(S.reduced?Math.min(4,qty):qty);i++){
-   let a=2*Math.PI*i/qty+Math.random()*.55,v=amount*(2+Math.random()*8);
-   S.fx.push({type:'spark',x,y,c:i%3?c:'#fff5d7',star:i%3===0,age:0,size:4+rand(9),life:10+rand(14),vx:Math.cos(a)*v,vy:Math.sin(a)*v-2})
-  }
+ function tag(text,x,y,c,size=26,side=-1){
+  for(const d of S.fx)if(d.type==='tag'&&d.side===side)d.age=Math.max(d.age,29);
+  S.fx.push({type:'tag',text,x,y,c,size,age:0,life:36,side})
  }
- function tag(text,x,y,c,size=26){S.fx.push({type:'tag',text,x,y,c,size,age:0,life:36})}
+ function jolt(e,power){
+  if(S.reduced)return;
+  S.shake=power;S.recoil=e.dir||1;S.light=power>4?power-1:0
+ }
  function effects(){
   S.fx=S.fx.filter(d=>++d.age<d.life);
-  for(let d of S.fx)if(d.type==='spark'){d.x+=d.vx;d.y+=d.vy;d.vx*=.94;d.vy+=.39}
   S.shake=Math.max(0,S.shake-1);S.light=Math.max(0,S.light-1);S.encore=Math.max(0,S.encore-1);
   for(let f of S.game.p){
    const i=f.i;
@@ -405,31 +417,32 @@
  function cues(){
   const g=S.game;
   for(const e of g.events){
-   let f=g.p[e.i??0],a=cast[f.id],x=e.x??f.x,y=FLOOR-(e.y??0),heavy=e.dmg>=12;
-   const flash=(size,c)=>S.fx.push({type:'flash',x,y,c,age:0,life:8,size});
+   const f=g.p[e.i??0],target=g.p[1-f.i],x=e.x??f.x,y=FLOOR-(e.y??0);
+   BattleFX.add(S,e);
    switch(e.type){
-    case 'hit':
-     FX.play('hit',e.dmg,x);flash(heavy?108:77,a.color);
-     burst(x,y,a.hi,heavy?30:17,heavy?1.5:1);S.shake=heavy?10:5;S.light=heavy?3:1;
-     tag((e.crushed?'破防  ':e.counter?'反击  ':'')+'−'+e.dmg,x+e.dir*68,y-66,e.crushed?'#ff6c8b':'#ffdf6a',heavy?38:31);break;
+    case 'hit':{
+     const big=e.dmg>=12||e.crushed||e.super;
+     FX.play('hit',e.dmg,x);jolt(e,big?7:3);
+     const edge=target.x<200||target.x>W-200;
+     const px=target.x+e.dir*(edge?32:144),py=FLOOR-target.y-(edge?346:284);
+     tag((e.crushed?'破防  ':e.counter?'反击  ':'')+'−'+e.dmg,px,py,e.crushed?'#ff8992':'#ffe673',big?40:32,target.i);
+     break
+    }
     case 'block':case 'parry':
-     FX.play(e.type,0,x);burst(x,y,'#87f2ff',13,.92);flash(55,'#62e7ff');S.shake=3;
-     if(e.type==='parry')tag('精准防御',x,y-83,'#79ffff');
+     FX.play(e.type,0,x);jolt(e,e.type==='parry'?4:2);
+     if(e.type==='parry')tag('精准防御',target.x,FLOOR-350,'#91ffff',29,target.i);
      break;
-    case 'clash':
-     FX.play('clash',0,x);burst(x,y,'#ffb0d7',18,1.3);flash(92,'#ffd469');S.shake=4;break;
-    case 'poof':burst(x,y,a.color,11);break;
+    case 'clash':FX.play('clash',0,x);jolt(e,5);break;
     case 'jump':case 'land':case 'dash':
-     FX.play(e.type,f.id,x);burst(x,FLOOR-5,a.hi,8,.67);break;
-    case 'seal':FX.play('seal',f.id,x);burst(x,y,'#ff97e2',9,.75);break;
+     FX.play(e.type==='jump'&&e.y>0?'airJump':e.type,f.id,x);break;
+    case 'seal':FX.play('seal',f.id,x);break;
     case 'charm':if(e.success)FX.play('charm',f.id,x);else if(S.mode===3)tag('未命中',x,y-96,'#e9dbff',21);break;
-    case 'caught':burst(x,y,'#ff81b5',18,1.05);tag('魅惑',x-e.i*24,y-118,'#ffabda',32);break;
-    case 'slam':FX.play('hit',e.dmg,x);burst(x,y,'#ffb7e3',19,1.17);flash(76,'#f75d9e');S.shake=7;S.light=2;tag('−'+e.dmg,x-e.dir*65,y-178,'#ffdc68',39);break;
-    case 'rise':burst(x,FLOOR,'#bcf5ff',5,.49);break;
-    case 'fire':FX.play('fire',f.id,x);if(f.id!==4)burst(x,y,a.color,13);break;
-    case 'encore':FX.play('encore',f.id,x);S.encore=47;S.encoreSide=e.i;S.light=3;burst(x,FLOOR-152,a.hi,30,2.2);break;
+    case 'caught':tag('魅惑',x-e.i*24,y-118,'#ffabda',32,target.i);break;
+    case 'slam':FX.play('hit',e.dmg,x);jolt(e,7);tag('−'+e.dmg,x-e.dir*65,y-178,'#ffdc68',39,target.i);break;
+    case 'fire':FX.play('fire',f.id,x);break;
+    case 'encore':FX.play('encore',f.id,x);S.encore=47;S.encoreSide=e.i;S.light=5;break;
     case 'wait':if(!S.wait[e.i])FX.play('wait',0,x);S.wait[e.i]=32;break;
-    case 'swish':FX.play('swish',e.name==='spin'||e.name==='heavy'?1:0,x);break;
+    case 'swish':FX.play('swish',e.name==='spin'||e.name==='heavy'?1:0,f.x);break;
     case 'end':
      if(g.winner>=0)S.wins[g.winner]++;
      for(const f of g.p)summate(S.totals[f.i],f.stats);
@@ -444,8 +457,8 @@
   ++S.age;
   switch(S.phase){
    case 'count':
-    if(S.age===55)FX.play('round');
-    if(S.age>=85){S.phase='fight';S.age=0}
+    if(S.age>=RoundIntro.strike)gong();
+    if(S.age>=RoundIntro.frames){S.phase='fight';S.age=0}
     break;
    case 'fight':{
     effects();aggregate();let inputs=[cmd(0),cmd(1)],g=S.game;
@@ -466,20 +479,29 @@
     }
     break
   }
-  if(S.net&&(S.phase!=='result'||S.age===0))sendState(S.age===0);
+  if(S.net&&(S.phase!=='result'||S.age===0))sendState(S.age===0||(S.phase==='count'&&S.age===RoundIntro.strike));
  }
  function fatal(e){
   Music.set('battle',-1,false,0);ready=false;$('boot').style.display='grid';$('note').textContent='载入遇到问题，请重新打开游戏。'+(e?.message||'');
   console.error(e)
  }
  let last=0,accum=0,drawn=-Infinity;
+ const jumpPad=$('jumpPad');
+ function updateJumpPad(){
+  if(!jumpPad||!S.display.portrait||!active())return;
+  const f=S.game.p[S.net?.side||0],state=f.airReady?'ready':f.y?'used':'ground';
+  if(jumpPad.dataset.state!==state){
+   jumpPad.dataset.state=state;
+   jumpPad.textContent=state==='ready'?'二段跳':'跳'
+  }
+ }
  function frame(now){
   try{
    if(!last)last=now;
    accum+=Math.min(150,Math.max(0,now-last));last=now;
    let dt=1000/60;while(accum>=dt){tick();accum-=dt}
    const gap=S.lobby?30:S.overlay?6:S.phase==='menu'||S.phase==='result'?2:1;
-   if(paint||S.time-drawn>=gap){Art.frame(S,F);drawn=S.time;paint=false}
+   if(paint||S.time-drawn>=gap){updateJumpPad();Art.frame(S,F);drawn=S.time;paint=false}
    requestAnimationFrame(frame)
   }catch(err){fatal(err)}
  }

@@ -1,7 +1,7 @@
 'use strict';
 // Effects and music share one gesture-unlocked Web Audio context, with separate gain stages.
 const FX=(()=>{
- let ctx,out,noise,meow,enabled=true,foreground=true;
+ let ctx,out,noise,meow,gong,enabled=true,foreground=true;
  function arm(gesture=true){
   if(!enabled||!foreground||document.hidden)return;
   try{
@@ -12,7 +12,8 @@ const FX=(()=>{
     noise=ctx.createBuffer(1,ctx.sampleRate*.55,ctx.sampleRate);let arr=noise.getChannelData(0);
     for(let i=0;i<arr.length;i++)arr[i]=Math.random()*2-1;
     // Decode once, off the combat path. Never play a late cue after a missed shot.
-    decodeGameSound(ctx,'meow','wav').then(b=>{meow=b}).catch(()=>{})
+    decodeGameSound(ctx,'meow','wav').then(b=>{meow=b}).catch(()=>{});
+    decodeGameSound(ctx,'gong','wav').then(b=>{gong=b}).catch(()=>{})
    }
    if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().catch(()=>{});
    Music.attach(ctx);
@@ -31,9 +32,9 @@ const FX=(()=>{
   foreground=active;update();
   if(active&&ctx)arm(false)
  }
- function voice(pan){
+ function sample(buffer,pan,volume){
   const node=ctx.createBufferSource(),level=ctx.createGain();
-  node.buffer=meow;level.gain.value=.89;
+  node.buffer=buffer;level.gain.value=volume;
   let speaker;
   node.connect(level);
   if(ctx.createStereoPanner){
@@ -64,8 +65,12 @@ const FX=(()=>{
    case 'go':tone(235,1190,.2,.18);noise(900,5000,.2,.19);tone(1380,840,.11,.12,.12);break;
    case 'cancel':tone(474,190,.1,.10);break;
    case 'wait':tone(165,120,.1,.15);break;
-   case 'round':tone(1160,1110,.38,.31,0,'sine');tone(2110,1990,.3,.1,0,'sine');break;
+   case 'round':
+    if(gong)sample(gong,0,.74);
+    else{tone(1160,1110,.38,.31,0,'sine');tone(2110,1990,.3,.1,0,'sine')}
+    break;
    case 'jump':tone(164,570,.15,.11,0,'triangle');break;
+   case 'airJump':tone(418,1210,.14,.12,0,'triangle');tone(1260,1900,.18,.065,.046,'sine');noise(5300,1150,.11,.1);break;
    case 'dash':noise(6000,180,.18,.43);break;
    case 'land':noise(670,88,.12,.35);break;
    case 'swish':noise(450,5600,id?.16:.09,id?.28:.19);break;
@@ -78,7 +83,7 @@ const FX=(()=>{
    case 'fire':
     if(id===0){
      if(meow){
-      voice(pan);tone(820,1610,.095,.09,0,'triangle');tone(1670,2280,.09,.055,.055,'square')
+      sample(meow,pan,.89);tone(820,1610,.095,.09,0,'triangle');tone(1670,2280,.09,.055,.055,'square')
      }else{tone(570,965,.12,.19,0,'triangle');tone(870,267,.28,.2,.088,'sawtooth')}
     }
     if(id===1){tone(404,1660,.28,.23,0,'triangle');tone(630,2300,.19,.12,.09)}

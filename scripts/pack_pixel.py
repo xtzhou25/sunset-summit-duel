@@ -135,9 +135,10 @@ def integrate_pixel(pixel, out):
         target = "px-" + name
         names[name.split(".")[0]] = target
         shutil.copyfile(pixel / "assets" / name, out / target)
-    # Keep the small, time-critical voice cue with the game. No first-shot network stall.
-    cue = (pixel / "assets/meow.wav").read_bytes()
-    names["meow"] = "data:audio/wav;base64," + base64.b64encode(cue).decode("ascii")
+    # Bundle short, time-critical cues to avoid a network stall on the first round.
+    for key in ("meow", "gong"):
+        cue = (pixel / ("assets/" + key + ".wav")).read_bytes()
+        names[key] = "data:audio/wav;base64," + base64.b64encode(cue).decode("ascii")
     js = ["'use strict'", "window.BUNDLE=" + json.dumps(names)]
     js.extend((pixel / name).read_text(encoding="utf-8") for name in files)
     (out / "pixel.js").write_text("\n;\n".join(js) + "\n", encoding="utf-8")

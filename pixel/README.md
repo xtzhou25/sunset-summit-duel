@@ -10,10 +10,19 @@
 
 - 用 A、D 切换角色，Tab 切换选人一侧，W、S 切换模式，Q、E 切换可选舞台，T 调难度或陪练。回车开赛，H 查看操作，G 打开图鉴，N 进入联机大厅。
 - 点选自己或对手的「皮肤」，也可以按 C 打开。左右切换默认和 01、02、03，上下预览动作，回车确定，Esc 取消。每人单独保存。参见[皮肤操作和微博造型参考](SKINS.md)。
-- 1P 和联机双方使用 A、D 移动，W 或空格跳跃，S 下蹲，Shift 冲刺。J、K、L、I、O 分别是连拳、飞踢、重拳、回旋踢和专属技。按住后退防御，蹲防挡扫腿。近身可以试试 J、J、L。
-- 同机 2P 用方向键与数字 1、2、3、4、5、0，对应以上五种攻击与冲刺。支持数字区及主键盘数字行。触屏推荐横屏，左侧滑动或上推，右侧按键出招。
+- 1P 和联机双方使用 A、D 移动，U、W 或空格跳跃，S 下蹲，Shift 冲刺。J、K、L、I、O 分别是连拳、飞踢、重拳、回旋踢和专属技。按住后退防御，蹲防挡扫腿。近身可以试试 J、J、L。
+- 同机 2P 用方向键与数字 1、2、3、4、5、0，对应以上五种攻击与冲刺。支持数字区及主键盘数字行。↑ 可连按两次起跳。
+- 触屏左侧控制左右、蹲下、上推起跳和冲刺。右侧上排从左到右为拳、重拳、跳，下排为踢、回旋、专属。两边的跳可以交替使用。横屏右侧的跳键在空中变成金色的「二段跳」，用完变暗，落地恢复。
 - Esc 暂停或返回，M 切换全部声音，V 打开对战唱片，F 全屏。练习模式中 B 显示碰撞框，R 重置。
 - 小七的心动投需要面对地面上的对手。心形闭合后近距离判定，命中后依次魅惑、倒地、扣血和起身。可以在闭合前打断，或起跳、退远躲开。其他角色的专属技依次为小因的喵波、小鱼的爱心波、小桃的桃子波和小哈的蛋糕召唤。
+
+## 换边与战斗提示
+
+- 贴墙时向对手的方向斜上推，或按住前进同时点右手的「跳」。继续往前就能越过站立对手。空中松方向会减速，反推能折返。第一次跳起后还可以在空中另跳一次。摇杆需要回落再上推，按键要松开再按。受击和出招时仍有硬直。
+- 每局开始，小狐狸在第 55 帧敲锣，原来的第 85 帧开始战斗。联机按照房主的回合时钟播放。锣声由 Sound 生成并调音，和喵声一同打包，跟随游戏的静音设置。
+- 蓝色盾面代表成功防御。精准防御额外显示反弹环，碎片代表破防。二段跳脚下出现羽翼，落地有烟尘。开启减少动态效果后保留主要提示，镜头固定，关闭震动和命中闪光。
+
+操作设计参考[空中跳跃与回场](https://www.smashbros.com/wii/en_us/howto/basic/basic03.html)、[空中加速和制动](https://www.ssbwiki.com/Air_acceleration)和[格斗摇杆的拳脚布局讨论](https://www.reddit.com/r/StreetFighter/comments/1b55amx/)。特效节奏参考[樱井政博的动作停顿讲解](https://www.youtube.com/watch?v=OdVkEOzdCPw)和 [Riot 的特效课程](https://www.riotgames.com/en/artedu/visual-effects)。角色、锣、投射物和特效使用本项目的像素风格绘制。
 
 ## 对战唱片
 
@@ -50,6 +59,7 @@
 node tools/serve.mjs 8784
 node tools/build.mjs dist
 node tests/combat.cjs
+node tests/air.cjs dist/SunsetSummitPixel.html
 node tests/modes.cjs dist/SunsetSummitPixel.html
 node tests/display.cjs dist/SunsetSummitPixel.html
 node tests/skins.cjs dist/SunsetSummitPixel.html
@@ -62,6 +72,7 @@ node tests/sim.cjs 60
 ```sh
 npm install --prefix .. --no-save --no-package-lock ws@8.23.4 @roamhq/wrtc@0.10.0 @napi-rs/canvas@0.1.100
 node tests/music.cjs dist/SunsetSummitPixel.html
+node tests/effects.cjs dist/SunsetSummitPixel.html
 node tests/skins.cjs dist/SunsetSummitPixel.html --paint
 node tests/lan.cjs ../server/lan_signal_server.js
 node tests/duo.cjs ../server/lan_signal_server.js dist/SunsetSummitPixel.html
