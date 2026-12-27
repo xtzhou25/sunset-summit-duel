@@ -4,7 +4,7 @@ import json
 import re
 import shutil
 
-ASSETS = ["fusion.woff2"] + ["fighter%d.png" % i for i in range(5)] + [
+ASSETS = ["fusion.woff2", "menu.mp3"] + ["fighter%d.png" % i for i in range(5)] + [
     name + ".webp" for name in ("stagecast", "portraits", "roof", "club", "cafe")
 ] + ["track%d.mp3" % i for i in range(3)]
 SCRIPT = re.compile(r'<script src="(src/[a-z-]+\.js)"></script>')

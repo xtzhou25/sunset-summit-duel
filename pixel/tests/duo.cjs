@@ -139,6 +139,7 @@ async function run(){
  assert.equal(one.count('begin'),2);assert.equal(one.count('end'),0);
  b.key('Escape');await until(()=>a.S.lobby&&b.S.lobby&&!a.S.net&&!b.S.net,'back to lobby');
  assert.equal(a.S.mode,0);assert.equal(b.S.mode,0);
+ for(const c of clients)assert.equal(track(c),c.app.Music.menu);
  one.leave();two.leave();assert.equal(b.S.phase,'menu');assert.ok(!a.S.lobby&&!b.S.lobby);
  console.log('OK network: opposing rematch, one score per set, leave, authenticated lobby, menu')
 }

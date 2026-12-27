@@ -1,14 +1,21 @@
 'use strict';
-// Effects and music share one gesture-unlocked Web Audio context, with separate gain stages.
+// Effects and music share one Web Audio context, with separate gain stages.
 const FX=(()=>{
  let ctx,out,noise,meow,gong,enabled=true,foreground=true;
+ function running(){
+  if(!enabled||!foreground||document.hidden||ctx.state!=='running')return;
+  GamePlayback.request(false);
+  Music.attach(ctx)
+ }
  function arm(gesture=true){
   if(!enabled||!foreground||document.hidden)return;
   try{
    const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
-   GamePlayback.request(gesture);
+   // A blocked autoplay attempt must not interrupt another app's media session.
+   if(gesture)GamePlayback.request();
    if(!ctx){
-    ctx=new C();out=ctx.createGain();out.gain.value=.38;out.connect(ctx.destination);
+    ctx=new C();ctx.onstatechange=running;
+    out=ctx.createGain();out.gain.value=.38;out.connect(ctx.destination);
     noise=ctx.createBuffer(1,ctx.sampleRate*.55,ctx.sampleRate);let arr=noise.getChannelData(0);
     for(let i=0;i<arr.length;i++)arr[i]=Math.random()*2-1;
     // Decode once, off the combat path. Never play a late cue after a missed shot.
@@ -16,7 +23,7 @@ const FX=(()=>{
     decodeGameSound(ctx,'gong','wav').then(b=>{gong=b}).catch(()=>{})
    }
    if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().catch(()=>{});
-   Music.attach(ctx);
+   if(!gesture&&ctx.state==='running')running();else Music.attach(ctx);
   }catch{if(!ctx)GamePlayback.release()}
  }
  function update(){

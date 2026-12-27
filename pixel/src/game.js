@@ -17,17 +17,27 @@
   ],
   joy:null,game:null,round:1,wins:[0,0],grey:[100,100],wait:[0,0],fx:[],shake:0,light:0,encore:0,encoreSide:0,leg:0,tour:[],totals:[],notice:null
  };
+ // Deep links open the record player silently, without preloading the menu track.
+ const link=new URLSearchParams(window.location?.search||'').get('music');
+ if(/^[123]$/.test(link)){S.disc=Number(link)-1;S.overlay='music'}
  FX.mute(S.mute);
  const keys=new Map(),points=new Map(),pads=[new Set(),new Set()];
  let edges=[{},{}],actions=[[],[]],tap=[{},{}],lastActive=0,ready=false,touchJoy=null,prior=null,paint=true;
  const active=()=>S.phase==='fight'||S.phase==='count';
  function change(phase){if(phase==='menu')S.camera=null;S.phase=phase;S.age=0;if(phase==='count')S.rang=false;S.overlay=null;prior=null;release();paint=true;refreshPad()}
- let blurred=false;
+ let blurred=false,menuPrimed=false;
  const battleTrack=()=>S.fixed>=0?S.fixed:S.phase==='menu'?S.stage:S.arena;
  function score(){
-  const preview=S.overlay==='music',battle=active()||S.phase==='finish';
-  Music.set(preview?'preview':'battle',preview?S.disc:battle?battleTrack():-1,
-    !S.mute&&!blurred&&!document.hidden&&(preview?S.preview:!S.overlay),S.music)
+  const audible=!S.mute&&!blurred&&!document.hidden;
+  if(S.overlay==='music')Music.set('preview',S.disc,audible&&S.preview,S.music);
+  else if(S.phase==='menu'){
+   // Decode in parallel with the scenery. Start at the first visible menu frame.
+   if(!menuPrimed&&audible&&S.music){
+    menuPrimed=true;FX.arm(false);Music.prepare(Music.menu)
+   }
+   Music.set('menu',Music.menu,ready&&audible,S.music)
+  }
+  else Music.set('battle',active()||S.phase==='finish'?battleTrack():-1,audible&&!S.overlay,S.music)
  }
  function refreshPad(){
   score();
@@ -328,6 +338,10 @@
   S.display=next;S.touch=next.mobile;
   refreshPad();paint=true
  },text=>{S.notice={text,until:S.time+155};paint=true});
+ // A tap on the loading screen or letterbox also counts on gesture-only browsers.
+ window.addEventListener('pointerup',e=>{
+  if(e.target!==canvas&&S.phase==='menu'&&!S.overlay&&!S.lobby&&S.music&&e.button===0)FX.arm()
+ });
  $('portrait').addEventListener('click',F.layout);
  function xy(e){
   return PixelDisplay.point(e,canvas.getBoundingClientRect(),S.display.rotated,W,H,S.extra)
@@ -542,9 +556,6 @@
   if(count>0)last=now
  },80);
  Art.load().then(()=>{
-  // A shared record link selects a song without playing before a user gesture.
-  const link=new URLSearchParams(window.location?.search||'').get('music');
-  if(/^[123]$/.test(link)){S.disc=Number(link)-1;S.overlay='music'}
   $('boot').style.display='none';ready=true;refreshPad();Art.frame(S,F);requestAnimationFrame(frame)
  }).catch(fatal)
 })();

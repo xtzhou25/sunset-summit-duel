@@ -10,7 +10,7 @@ const lic=['OFL.txt','sources/ark-pixel/OFL.txt','sources/cubic-11/OFL.txt','sou
 const credits=lic.map(p=>p+'\n'+read('licenses/'+p)).join('\n\n');
 const encoded=key=>{
  if(key==='meow'||key==='gong')return 'data:audio/wav;base64,'+fs.readFileSync(path.join(root,'assets',key+'.wav')).toString('base64');
- if(/^track[0-2]$/.test(key))return 'data:audio/mpeg;base64,'+fs.readFileSync(path.join(root,'assets',key+'.mp3')).toString('base64');
+ if(key==='menu'||/^track[0-2]$/.test(key))return 'data:audio/mpeg;base64,'+fs.readFileSync(path.join(root,'assets',key+'.mp3')).toString('base64');
  const font=key==='fusion',ext=font?'.woff2':fs.existsSync(path.join(root,'assets',key+'.png'))?'.png':'.webp',type=font?'font/woff2':'image/'+ext.slice(1);
  return 'data:'+type+';base64,'+fs.readFileSync(path.join(root,'assets',key+ext)).toString('base64')
 };
@@ -23,4 +23,4 @@ function build(src,name,keys){
  console.log(name,Buffer.byteLength(packed),'bytes')
 }
 build('gallery.html','MIRUGUMI-Action.html',[...assets,'fighter2','fighter3','fighter4']);
-if(!process.argv.includes('--preview'))build('index.html','SunsetSummitPixel.html',[...assets,'fighter2','fighter3','fighter4','portraits','stagecast','roof','cafe','club','meow','gong','track0','track1','track2']);
+if(!process.argv.includes('--preview'))build('index.html','SunsetSummitPixel.html',[...assets,'fighter2','fighter3','fighter4','portraits','stagecast','roof','cafe','club','meow','gong','menu','track0','track1','track2']);

@@ -54,7 +54,9 @@
 
 镜头设计参考 [Unity 的多目标取景](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/CinemachineGroupFraming.html)与 [Godot 的 2D 视差说明](https://docs.godotengine.org/en/stable/tutorials/2d/2d_parallax.html)，在现有 Canvas 2D 渲染器中实现。
 
-## 对战唱片
+## 主界面音乐与对战唱片
+
+进入主界面后，《MIRUGUMI》的红白机四声道改编版会自动循环播放。如果浏览器限制自动播放，首次轻触画面或按下游戏按键即可开声。打开皮肤、图鉴或联机大厅时音乐继续。试听或开赛时切换到对应曲目，返回主界面时从上次暂停的位置接着听。
 
 [直接试听](https://mirugumi.space/minigame/duel/?music=1) · [曲目表、混音与循环说明](MUSIC.md)
 
@@ -62,9 +64,9 @@
 
 ### iPhone 与招式音效
 
-第一次点选游戏后，支持 Audio Session API 的 iPhone、iPad 会申请媒体播放模式。铃声静音时，对战音乐和音效使用手机当前的媒体音量。设备媒体音量为零、游戏「全部静音」时仍然安静。媒体播放可能暂停其他 App 的音乐。离开页面或关掉游戏声音会释放播放模式。返回游戏后若系统仍中断声音，点选一次游戏控件或切换一次游戏静音键。老版本 iOS 使用本地的无声 WAV 协助切换媒体模式，实际效果受浏览器限制。
+游戏开始播放或首次点选后，支持 Audio Session API 的 iPhone、iPad 会申请媒体播放模式。铃声静音时，主界面音乐、对战音乐和音效使用手机当前的媒体音量。设备媒体音量为零、游戏「全部静音」时仍然安静。媒体播放可能暂停其他 App 的音乐。离开页面或关掉游戏声音会释放播放模式。返回游戏后若系统仍中断声音，点选一次游戏控件或切换一次游戏静音键。老版本 iOS 使用本地的无声 WAV 协助切换媒体模式，实际效果受浏览器限制。
 
-小因的喵波在猫爪飞出时播放一次经典版的猫叫，音乐会短暂降低。浏览器打包时将约 46 KB 的原音嵌进脚本，首次操作时解码。静音、起手被打断、冷却和联机重复帧不会触发额外的叫声。
+小因的喵波在猫爪飞出时播放一次经典版的猫叫，音乐会短暂降低。浏览器打包时将约 46 KB 的原音嵌进脚本，初始化游戏音频时解码。静音、起手被打断、冷却和联机重复帧不会触发额外的叫声。
 
 技术依据见 [WebKit 对静音开关的说明](https://bugs.webkit.org/show_bug.cgi?id=251532) 和 [MDN 的 AudioSession.type 文档](https://developer.mozilla.org/en-US/docs/Web/API/AudioSession/type)。
 
