@@ -21,7 +21,7 @@ async function run(){
  await until(()=>peers.every(p=>p.auth),'authorize');
  one.host('双端集成',2);await until(()=>two.rooms.length>0,'discover');two.join(one.room);
  await until(()=>one.connected&&two.connected,'channel',12000);
- one.choose(2);two.choose(4);await until(()=>peers.every(p=>p.playing),'begin');
+ one.choose(2,2);two.choose(4,3);await until(()=>peers.every(p=>p.playing),'begin');
  const track=c=>c.app.Music.info().id;
  assert.deepEqual(clients.map(track),[2,2]);
  const tick=async(n,step=3)=>{
@@ -32,6 +32,8 @@ async function run(){
  const same=()=>{
   assert.equal(a.S.phase,b.S.phase);assert.equal(a.S.round,b.S.round);
   assert.deepEqual(a.S.wins,b.S.wins);assert.deepEqual(a.S.next,[2,4]);assert.deepEqual(a.S.next,b.S.next);
+  assert.deepEqual(a.S.net.skins,[2,3]);assert.deepEqual(a.S.net.skins,b.S.net.skins);
+  assert.equal(a.S.skins[4],0);assert.equal(b.S.skins[2],0);
   assert.equal(a.S.arena,2);assert.equal(a.S.arena,b.S.arena);
   for(let i of [0,1]){
    let x=a.S.game.p[i],y=b.S.game.p[i];

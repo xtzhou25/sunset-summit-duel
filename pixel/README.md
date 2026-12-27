@@ -9,6 +9,7 @@
 ## 快速上手
 
 - 用 A、D 切换角色，Tab 切换选人一侧，W、S 切换模式，Q、E 切换可选舞台，T 调难度或陪练。回车开赛，H 查看操作，G 打开图鉴，N 进入联机大厅。
+- 点选自己或对手的「皮肤」，也可以按 C 打开。左右切换默认和 01、02、03，上下预览动作，回车确定，Esc 取消。每人单独保存。参见[皮肤操作和微博造型参考](SKINS.md)。
 - 1P 和联机双方使用 A、D 移动，W 或空格跳跃，S 下蹲，Shift 冲刺。J、K、L、I、O 分别是连拳、飞踢、重拳、回旋踢和专属技。按住后退防御，蹲防挡扫腿。近身可以试试 J、J、L。
 - 同机 2P 用方向键与数字 1、2、3、4、5、0，对应以上五种攻击与冲刺。支持数字区及主键盘数字行。触屏推荐横屏，左侧滑动或上推，右侧按键出招。
 - Esc 暂停或返回，M 切换全部声音，V 打开对战唱片，F 全屏。练习模式中 B 显示碰撞框，R 重置。
@@ -31,13 +32,13 @@
 ## 手机全屏
 
 - 手机默认横向显示游戏。系统锁竖屏时，游戏在页面内旋转一次。横持设备后会自动恢复到正常方向。画面适应长屏，触控位置与舞台一起调整。大厅表单跟随设备实际方向，方便打字。
-- 第一次点模式、选角色、打开唱片或开始游戏时，支持的触屏浏览器会尝试进入系统全屏并锁定横向。手动退出后不会反复请求，可以点右上角全屏键再次进入。浏览器限制系统全屏时，页面仍可横屏游玩。
+- 第一次点模式、选角色、打开皮肤或唱片、开始游戏时，支持的触屏浏览器会尝试进入系统全屏并锁定横向。手动退出后不会反复请求，可以点右上角全屏键再次进入。浏览器限制系统全屏时，页面仍可横屏游玩。
 - 在选角或暂停界面点「切换竖屏」即可恢复竖屏按键，也可直接打开[跟随设备方向的页面](https://mirugumi.space/minigame/duel/?layout=portrait)。再次选择「切换横屏」恢复横屏。
 - 手机浏览器支持时，可以把游戏添加到主屏幕。iPhone 用 Safari 的「共享 → 添加到主屏幕」，并启用「作为网页 App 打开」。实际系统全屏和方向锁定取决于浏览器。桌面图标仍需联网加载游戏。
 
 ## 局域网对战
 
-两台设备连同一个可上网且允许设备互访的 Wi-Fi，或一起连第三台设备开的热点。两边打开同一版本，用不同的游戏昵称登录。房主创建房间，另一方从列表加入。双方选定不同角色后自动开赛。两边都同意才会再战。
+两台设备连同一个可上网且允许设备互访的 Wi-Fi，或一起连第三台设备开的热点。两边打开同一版本，用不同的游戏昵称登录。房主创建房间，另一方从列表加入。先点下排切换皮肤，再点上排选择角色。双方选定不同角色后自动开赛。两边都同意才会再战。
 
 沿用仓库的 `server/lan_signal_server.js` 与 `wss://mirugumi.space/duel-signal`。两版共用账号和战绩，像素房间使用 `[像素1] ` 前缀，分别显示各自兼容的房间。大厅需要联网，战斗数据经局域网 WebRTC 直连，未配置 STUN 或 TURN。房主按每秒 60 步结算，向客机发送每秒约 30 次快照及关键事件。信令短断最多自动重连三次。直连仍在、信令彻底断开时可继续本局，离线对局不保证计分。
 
@@ -51,6 +52,7 @@ node tools/build.mjs dist
 node tests/combat.cjs
 node tests/modes.cjs dist/SunsetSummitPixel.html
 node tests/display.cjs dist/SunsetSummitPixel.html
+node tests/skins.cjs dist/SunsetSummitPixel.html
 node tests/music.cjs
 node tests/sim.cjs 60
 ```
@@ -60,6 +62,7 @@ node tests/sim.cjs 60
 ```sh
 npm install --prefix .. --no-save --no-package-lock ws@8.23.4 @roamhq/wrtc@0.10.0 @napi-rs/canvas@0.1.100
 node tests/music.cjs dist/SunsetSummitPixel.html
+node tests/skins.cjs dist/SunsetSummitPixel.html --paint
 node tests/lan.cjs ../server/lan_signal_server.js
 node tests/duo.cjs ../server/lan_signal_server.js dist/SunsetSummitPixel.html
 ```

@@ -15,9 +15,9 @@ module.exports=async function host({paint=false,html=null,mobile=false,audio=nul
  if(paint)Object.defineProperty(nodes.arena,'width',{get(){return canvas.width},set(v){canvas.width=v}});
  nodes.arena.getContext=()=>paint?canvas.getContext('2d'):{};
  const document=Object.assign(base(),{fonts:{add(){}},documentElement:base(),body:nodes.body,
-  getElementById:id=>nodes[id],querySelector:()=>nodes.loading,querySelectorAll:()=>[]});
+  createElement:tag=>tag==='canvas'&&paint?canv.createCanvas(1,1):base(),getElementById:id=>nodes[id],querySelector:()=>nodes.loading,querySelectorAll:()=>[]});
  window.matchMedia=q=>({matches:mobile&&q.includes('pointer')});
- const code=html?Array.from(fs.readFileSync(html,'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]):['heart','heart-art','atlas','fight','playback','music','audio','draw','lan','netframes','lobby','display','game'].map(n=>src('src/'+n+'.js'));
+ const code=html?Array.from(fs.readFileSync(html,'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g),m=>m[1]):['heart','heart-art','atlas','costumes','rig','wardrobe','fight','playback','music','audio','draw','lan','netframes','lobby','display','game'].map(n=>src('src/'+n+'.js'));
  const main=code.pop();
  class FontFace {
   constructor(name,url){this.name=name;this.url=url}
@@ -28,7 +28,7 @@ module.exports=async function host({paint=false,html=null,mobile=false,audio=nul
  }
  const ctx={window,document,FontFace,Image:paint?canv.Image:null,innerWidth:window.innerWidth,innerHeight:window.innerHeight,navigator:{},localStorage:storage||{getItem(){return null},setItem(){}},
   console:{log:console.log,error(e){errors.push(e);loadFail(e)}},matchMedia(q){return {matches:mobile&&q.includes('pointer')}},requestAnimationFrame:fn=>{next=fn;loadDone()}};
- const build=Function(...Object.keys(ctx),code.join('\n')+'\nreturn {Art,ATLAS,Duel,HeartMove,NetFrames,LanUI,Music,FX,go(){'+main+'\n}};');
+ const build=Function(...Object.keys(ctx),code.join('\n')+'\nreturn {Art,ATLAS,SpriteRig,Wardrobe,Duel,HeartMove,NetFrames,LanUI,Music,FX,go(){'+main+'\n}};');
  const app=build(...Object.values(ctx));
  render=app.Art.frame;if(!paint)app.Art.load=async()=>{};
  app.Art.frame=(s,f)=>{state=s;handlers=f};

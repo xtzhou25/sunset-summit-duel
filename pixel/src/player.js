@@ -3,7 +3,7 @@
  const $=k=>document.getElementById(k),sh=Showcase,src=k=>window.BUNDLE?.[k]||'assets/'+k+(k==='fusion'?'.woff2':'.png');
  const font=await new FontFace('Fusion','url("'+src('fusion')+'")').load();document.fonts.add(font);
  const imgs=await Promise.all([0,1,2,3,4].map(async k=>{let im=new Image();im.src=src('fighter'+k);await im.decode();return im}));
- const g=$('show').getContext('2d',{alpha:false}),opts={hero:-1,mirror:false,fx:true};
+ const g=$('show').getContext('2d',{alpha:false}),opts={hero:-1,skin:0,mirror:false,fx:true};
  let pos=0,loop=false,playing=true,before=performance.now(),last=-1,prev=-1;
  const press=(el,on)=>el.setAttribute('aria-pressed',String(on));
  const items=sh.list.map((r,n)=>{
@@ -29,6 +29,8 @@
   if(playing){move(Math.min(120,Math.max(0,now-before))*.024*Number($('rate').value));if(Math.floor(pos)!==last)sync()}
   before=now;requestAnimationFrame(tick)
  }
+ const looks=[...document.querySelectorAll('[data-skin]')];
+ for(let el of looks)el.onclick=()=>{opts.skin=Number(el.dataset.skin);looks.forEach(e=>press(e,e===el));sync()};
  const tabs=[...document.querySelectorAll('nav button')];
  for(let el of tabs)el.onclick=()=>{opts.hero=Number(el.dataset.k);$('show').width=opts.hero===-2?1248:832;tabs.forEach(e=>press(e,e===el));sync()};
  for(let k of ['mirror','fx'])$(k).onclick=()=>{opts[k]=!opts[k];sync()};

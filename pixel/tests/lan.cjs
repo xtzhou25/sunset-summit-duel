@@ -21,7 +21,19 @@ function make(label){
 async function setup(){
  assert.ok(fs.existsSync(signal),'Pass server/lan_signal_server.js as the first argument');
  hub=spawn(process.execPath,[signal],{env:{...process.env,SIGNAL_HOST:'127.0.0.1',SIGNAL_PORT:String(port),DUEL_DATA_DIR:data,SIGNAL_GRACE_MS:'3500'},stdio:['ignore','pipe','inherit'],windowsHide:true});
- await Promise.race([once(hub.stdout,'data'),once(hub,'exit').then(()=>{throw Error('lobby closed before ready')})]);
+ // The server logs its address before the asynchronous bind completes.
+ // Wait for an actual listener so fast Windows clients don't race startup.
+ for(let n=0;n<80;n++){
+  if(hub.exitCode!==null)throw Error('lobby closed before ready');
+  const probe=new WS(url,{handshakeTimeout:500});
+  const ready=await new Promise(resolve=>{
+   probe.once('open',()=>resolve(true));probe.once('error',()=>resolve(false))
+  });
+  probe.close();
+  if(ready)return;
+  await wait(25)
+ }
+ throw Error('loopback lobby did not listen');
 }
 async function start(){
  await setup();const a=make('A'),b=make('B');a.connect();b.connect();

@@ -89,7 +89,9 @@ const Showcase=(()=>{
    const slot=opt.frame??(name==='cast'&&k===2?atlas.clips[move][moveFrame]:select(atlas,n,t)),iw=atlas.w,ih=atlas.h,zoom=3;
    function sprite(shift,alpha){
     g.save();g.globalAlpha=alpha;g.translate(a+look*shift,b);g.scale(look,1);
-    g.drawImage(imgs[k],slot%atlas.cols*iw,Math.floor(slot/atlas.cols)*ih,iw,ih,-atlas.x*zoom,-atlas.y*zoom,iw*zoom,ih*zoom);g.restore()
+    if(opt.skin)Wardrobe.draw(g,imgs[k],k,opt.skin,slot,-atlas.x*zoom,-atlas.y*zoom,iw*zoom,ih*zoom);
+    else g.drawImage(imgs[k],slot%atlas.cols*iw,Math.floor(slot/atlas.cols)*ih,iw,ih,-atlas.x*zoom,-atlas.y*zoom,iw*zoom,ih*zoom);
+    g.restore()
    }
    oval(a,base-1,80+round(dy*.49),8,c[4]);
    if(ff&&name==='dash'){sprite(-57,.22);sprite(-29,.45)}

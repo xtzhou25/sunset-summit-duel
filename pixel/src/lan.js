@@ -5,6 +5,10 @@ const PixelLAN=(()=>{
  const PUB='wss://mirugumi.space/duel-signal',PREFIX='[像素1] ',PROTO='sunset-pixel-1';
  const actions=['jump','dash','punch','kick','heavy','spin','cast'];
  const validId=n=>Number.isInteger(n)&&n>=0&&n<5;
+ // Optional fields are appended to the existing pick messages. Old peers
+ // can ignore them and missing or invalid choices keep the default sheet.
+ const skinId=n=>Number.isInteger(n)&&n>=0&&n<=3?n:0;
+ const skinPair=v=>Array.isArray(v)?[skinId(v[0]),skinId(v[1])]:[0,0];
  const clean=(s,n=16)=>typeof s==='string'?s.replace(/[\u0000-\u001F\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,n):'';
  function address(loc){
   if(!loc||!['localhost','127.0.0.1','[::1]'].includes(loc.hostname))return PUB;
@@ -19,7 +23,7 @@ const PixelLAN=(()=>{
    this.url=opts.url||PUB;this.event=opts.event||(()=>{});this.delay=opts.delay||2000;
    this.timeout=opts.timeout||15000;this.helloMs=opts.helloMs||20000;
    this.ws=null;this.pc=null;this.channel=null;this.auth=null;this.room='';this.side=-1;
-   this.connected=false;this.playing=false;this.playId=0;this.names=['',''];this.choices=[-1,-1];
+   this.connected=false;this.playing=false;this.playId=0;this.names=['',''];this.choices=[-1,-1];this.skins=[0,0];
    this.stage=0;this.ready=[false,false];this.over=false;this.reported=false;
    this.online=false;this.peerAway=false;this.waiting=false;this.retries=0;this.rejoining=false;this.quiet=false;
    this.disposed=false;this.rooms=[];this.scores=[];this.pendingResult=null;this.views=0;
@@ -217,7 +221,7 @@ const PixelLAN=(()=>{
    if(!ch||ch.readyState!=='open')return false;
    try{ch.send(JSON.stringify(msg));return true}catch{return false}
   }
-  receive([kind,a,b,c,d]){
+  receive([kind,a,b,c,d,e]){
    const host=this.side===0;
    if(kind==='ready'){
     if(this.connected)return;
@@ -233,14 +237,14 @@ const PixelLAN=(()=>{
    if(kind==='pong'&&Number.isFinite(a)){this.event('ping',Math.min(9999,Math.max(0,Date.now()-a)));return}
    if(kind==='bye'){this.leave(true,'对手已离开房间');return}
    if(!this.playing){
-    if(host&&kind==='choose'){this.setChoice(1,a);return}
+    if(host&&kind==='choose'){this.setChoice(1,a,b);return}
     if(!host&&kind==='choices'&&[a,b].every(n=>n===-1||validId(n))&&[0,1,2].includes(c)){
-     this.choices=[a,b];this.stage=c;this.event('choices');return
+     this.choices=[a,b];this.skins=skinPair(d);this.stage=c;this.event('choices');return
     }
     if(!host&&kind==='taken')this.say('该角色已被选择，请换一位','warn')
    }
    if(!host&&kind==='begin'&&validId(a)&&validId(b)&&a!==b&&[0,1,2].includes(c)&&d===this.playId+1){
-    this.choices=[a,b];this.stage=c;this.begin();return
+    this.choices=[a,b];this.skins=skinPair(e);this.stage=c;this.begin();return
    }
    if(!this.playing||a!==this.playId)return;
    if(host&&kind==='input'&&b===this.round&&!this.over){
@@ -254,24 +258,24 @@ const PixelLAN=(()=>{
     this.ready=[b,c];this.event('vote',this.ready.slice())
    }else if(host&&kind==='again'&&this.over)this.vote(1)
   }
-  syncChoices(){this.send(['choices',...this.choices,this.stage]);this.event('choices')}
-  choose(id){
+  syncChoices(){this.send(['choices',...this.choices,this.stage,this.skins]);this.event('choices')}
+  choose(id,skin=0){
    if(!this.connected||this.playing||!validId(id))return;
-   if(this.side)this.send(['choose',id]);else this.setChoice(0,id)
+   if(this.side)this.send(['choose',id,skinId(skin)]);else this.setChoice(0,id,skin)
   }
-  setChoice(side,id){
+  setChoice(side,id,skin=0){
    if(!validId(id)||this.playing)return;
    if(this.choices[1-side]===id){
     if(side)this.send(['taken']);else this.say('该角色已被选择，请换一位','warn');return
    }
-   this.choices[side]=id;this.syncChoices();
+   this.choices[side]=id;this.skins[side]=skinId(skin);this.syncChoices();
    if(this.choices.every(validId))this.begin()
   }
   begin(){
    this.playId++;this.playing=true;this.over=false;this.ready=[false,false];this.reported=false;
    this.round=1;this.resetInput();
-   if(!this.side)this.send(['begin',...this.choices,this.stage,this.playId]);
-   this.event('begin',{side:this.side,stage:this.stage,names:this.names.slice(),ids:this.choices.slice()})
+   if(!this.side)this.send(['begin',...this.choices,this.stage,this.playId,this.skins]);
+   this.event('begin',{side:this.side,stage:this.stage,names:this.names.slice(),ids:this.choices.slice(),skins:this.skins.slice()})
   }
   resetInput(){
    this.pending=neutral();this.queue=[];this.lastMask=-1;this.repeat=0;this.lastInput=0
@@ -325,7 +329,7 @@ const PixelLAN=(()=>{
    const {channel,pc,ws}=this;this.channel=null;this.pc=null;this.ws=null;
    try{channel?.close()}catch{}try{pc?.close()}catch{}try{ws?.close()}catch{}
    this.online=this.connected=this.playing=this.quiet=this.waiting=this.over=this.reported=this.peerAway=this.rejoining=false;
-   this.room='';this.names=['',''];this.side=-1;this.choices=[-1,-1];this.playId=0;this.retries=0;this.pendingResult=null;this.rooms=[];this.resetInput();
+   this.room='';this.names=['',''];this.side=-1;this.choices=[-1,-1];this.skins=[0,0];this.playId=0;this.retries=0;this.pendingResult=null;this.rooms=[];this.resetInput();
    this.event('end',{stay,reason});
    if(stay){this.connect();if(reason)this.say(reason,'warn')}
   }

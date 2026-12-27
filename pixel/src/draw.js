@@ -83,12 +83,14 @@ const Art=(function(){
   let img=album?imgs.portraits:imgs.stagecast;const x1=R(id*img.width/5),x2=R((id+1)*img.width/5);
   g.drawImage(img,x1+1,R(sy*img.height),x2-x1-2,R(sh*img.height),R(x),R(y),R(w),R(h))
  }
- function sprite(id,x,y,scale,face,clip,frame,flash=false){
+ function skinFor(id){
+  return S.net?S.net.skins[S.next.indexOf(id)]:S.skins[id]
+ }
+ function sprite(id,x,y,scale,face,clip,frame,flash=false,skin=skinFor(id)){
   const a=ATLAS,idx=clip==='slot'?frame:a.clips[clip][frame],im=imgs['fighter'+id];
-  let sx=idx%a.cols*a.w,sy=Math.floor(idx/a.cols)*a.h;
   g.save();g.translate(R(x),R(y));if(face<0&&clip!=='intro')g.scale(-1,1);
   if(flash)g.filter='brightness(1.85) saturate(0.45)';
-  g.drawImage(im,sx,sy,a.w,a.h,-R(a.x*scale),-R(a.y*scale),R(a.w*scale),R(a.h*scale));
+  Wardrobe.draw(g,im,id,skin,idx,-R(a.x*scale),-R(a.y*scale),R(a.w*scale),R(a.h*scale));
   g.restore()
  }
  function shadow(x,y,w,b='#130b2b94'){
@@ -210,9 +212,10 @@ const Art=(function(){
    label(a.name,tx,551,29,a.color,i?'right':'left',ink,4,true);
    label(a.skill,tx,587,24,paper,i?'right':'left',ink,3);
    if(focus||hot){arrow(tx+s*157,509,-s,col,3)}
+   skinButton(i,id,col)
   }
   big('start',482,497,316,68,S.mode===1?'开启巡演':S.mode===3?'进入练习':'开始对战',F.start,true,36);
-  label(S.touch?'点选头像  /  轻触开始':'A D 选择    TAB 换边    ENTER 开始',640,601,18,'#e8daff');
+  label(S.touch?'点选头像  /  轻触开始':'AD 选择   TAB 换边   C 皮肤   回车开始',640,601,18,'#e8daff');
   fill(0,633,W,87,'#140d29');fill(0,631,W,3,'#684881');fill(0,636,W,2,'#38224d');
   // The status bar doubles as stage, rules and opponent selectors.
   let controls=[['stage',55,375,'舞台',S.mode===0?'每局随机':screens[S.stage],F.stage],['level',469,328,S.mode===2?'规则':S.mode===3?'陪练':'难度',S.mode===2?'三局两胜':S.mode===3?['站立','防御','反击'][S.dummy]:diff[S.level],F.setting]];
@@ -542,6 +545,53 @@ const Art=(function(){
   pixStar(x+34,y+39,12,gold);label(title,x+62,y+40,31,paper,'left',null,0,true);
   tool('close',x+w-40,y+39,'cross',F.close,39)
  }
+ function skinButton(i,id,col){
+  const x=i?827:341,y=534,w=112,h=76,skin=S.skins[id];
+  const hot=region('skins'+i,x-5,y-3,w+10,h+6,()=>F.skins(i));
+  panel(x,y,w,h,hot?'#654285':'#342151',hot?gold:col,3,4);
+  glyph(['011000110','111101111','111111111','101111101','001111100','001111100','001111100'],x+15,y+12,3,hot?gold:col);
+  label('皮肤',x+72,y+23,22,paper,'center',null,0,true);
+  label(Wardrobe.names[skin],x+55,y+53,24,skin?gold:paper,'center',null,0,true);
+  chevron(x+95,y+53,1,hot?gold:dim,3)
+ }
+ function skins(){
+  const id=S.next[S.skinSide],a=cast[id],focus=S.skinDraft;
+  const [clip,delay]=[['idle',7],['intro',8],['win',12]][S.skinPose];
+  const n=Math.floor(clock/delay)%ATLAS.clips[clip].length;
+  dialog(60,45,1160,630,'选择皮肤');
+  label(a.name,290,85,31,a.color,'left',null,0,true);
+  label(S.touch?'轻触切换动作':'↑ ↓  切换动作',649,85,19,dim,'right');
+  ['待机','登场','胜利'].forEach((name,j)=>small('skinPose'+j,680+j*145,59,129,49,name,()=>F.pose(j),S.skinPose===j,23));
+  for(let j=0;j<4;j++){
+   const x=106+j*273,y=150,w=249,h=368,cx=x+124;
+   const on=j===focus,used=S.skins[id]===j;
+   const hot=region('skin'+j,x,y,w,h,()=>F.trySkin(j));
+   const edge=on?gold:hot?paper:'#76599a',color=on?a.color:'#66528c';
+   panel(x,y,w,h,ink,edge,on?5:3,7);
+   fill(x+9,y+10,w-18,282,grad(y,y+286,on?'#614283':'#382858','#271a49','#20183c'));
+   poly(on?'#ffecfc16':'#e6d8ff0c',[[cx-47,y+10],[cx+47,y+10],[cx+115,y+252],[cx-115,y+252]]);
+   for(let k=-1;k<=1;k+=2){
+    pixStar(cx+k*88,y+54+16*k,on?9:6,color);
+    pixStar(cx+k*94,y+170-26*k,5,on?paper:'#957caf');
+    fill(cx+k*106-3,y+139+27*k,6,6,color)
+   }
+   fill(x+9,y+255,w-18,37,on?'#42305e':'#302348');
+   fill(x+9,y+255,w-18,2,color);
+   shadow(cx,425,182,color);shadow(cx,422,177,'#18122f');shadow(cx,423,122,'#3c2b59');
+   sprite(id,cx,422,2.25,1,clip,n,false,j);
+   fill(x+9,y+296,w-18,62,on?gold:'#3a2758');
+   label(Wardrobe.names[j],cx,y+327,31,on?ink:paper,'center',null,0,true);
+   if(on)glyph(['00000011','00000111','00001110','11011100','11111000','01110000','00100000'],x+23,y+316,3,ink);
+   if(used){
+    plate(x+12,y+14,80,31,ink,5);
+    label('使用中',x+52,y+29,18,a.color,'center',null,0,true)
+   }
+  }
+  label(S.touch?'点选造型，确认后用于对战':'A D  选择    ENTER  确认    ESC  取消',111,579,23,paper,'left');
+  label('每个角色单独保存',111,620,21,dim,'left');
+  small('skinCancel',695,563,184,66,'取消',F.close,false,27);
+  big('skinApply',903,561,269,65,'确定',F.applySkin,true,31)
+ }
  function guide(){
   dialog(110,46,1060,626,'操作说明');
   const rows=[['移动 / 后退防御','A  D','←  →'],['跳跃','W  /  空格','↑'],['下蹲 / 蹲防','S','↓'],['刺拳 / 追击','J','1'],['飞踢 / 空中俯冲','K','2'],['重拳','L','3'],['回旋踢','I','4'],['专属技','O','5'],['冲刺','SHIFT','0']];
@@ -691,7 +741,7 @@ const Art=(function(){
   g.setTransform(1,0,0,1,extra,0);g.imageSmoothingEnabled=false;fill(-extra,0,W+extra*2,H,ink);
   if(S.phase==='menu')menu();else {arena();if(S.phase==='result')result()}
   if(S.overlay){
-   ui=true;if(S.overlay==='pause')pause();else if(S.overlay==='book')book();else if(S.overlay==='music')jukebox();else guide()
+   ui=true;if(S.overlay==='pause')pause();else if(S.overlay==='book')book();else if(S.overlay==='skins')skins();else if(S.overlay==='music')jukebox();else guide()
   }
   if(S.notice&&S.time<S.notice.until){panel(298,163,684,66);label(S.notice.text,640,195,21,paper)}
   c.style.cursor=S.hover?'pointer':'default';S.items=items
@@ -716,5 +766,12 @@ const Art=(function(){
   const x=R(i*im.width/5),w=R((i+1)*im.width/5)-x;
   target.drawImage(im,x+1,R(im.height*.115),w-2,R(im.height*.573),0,0,canvas.width,canvas.height)
  }
- return {load,frame,screens,diff,avatar};
+ function posePreview(canvas,id,skin){
+  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+  ctx.clearRect(0,0,w,h);ctx.imageSmoothingEnabled=false;
+  const scale=h/124;
+  Wardrobe.draw(ctx,imgs['fighter'+id],id,skin,ATLAS.clips.idle[0],
+   R(w/2-ATLAS.x*scale),R(h-5-ATLAS.y*scale),R(ATLAS.w*scale),R(ATLAS.h*scale))
+ }
+ return {load,frame,screens,diff,avatar,posePreview};
 })();

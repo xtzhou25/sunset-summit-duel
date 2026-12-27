@@ -48,9 +48,13 @@ const LanUI=(()=>{
 #lan .role{border:2px solid var(--tone);padding:11px;background:#1a112fcc}
 #lan .role strong{color:var(--tone);font-size:1.03em}
 #lan .roles .row{gap:3px}
-#lan .pick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+#lan .pick,#lan .skinRow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 #lan .pick button{position:relative;border:3px solid var(--tone);background:#160f29;color:var(--tone);padding:0;overflow:hidden;white-space:normal}
-#lan .pick button canvas{width:100%;height:auto;display:block;image-rendering:pixelated;aspect-ratio:1}
+#lan .pick button canvas{width:100%;height:auto;display:block;image-rendering:pixelated;aspect-ratio:1;object-fit:contain}
+#lan .skinRow button{padding:5px 1px;font-size:clamp(13px,1.45vw,19px);color:#ffdf8a}
+#lan .skinRow button::after{content:' ›';color:#ffdf8a}
+#lan .skinRow button:disabled::after{content:''}
+@media(max-width:525px){#lan .skinRow button .prefix{display:none}}
 #lan .pick button b{display:block;padding:8px 0}
 #lan .pick button small{position:absolute;top:3px;left:3px;color:#1b1238;background:var(--tone);padding:3px 8px}
 #lan .pick button[aria-pressed=true]{outline:3px solid #fff9da;outline-offset:2px}
@@ -62,8 +66,22 @@ const LanUI=(()=>{
 #lan .smallrow label{flex:auto;min-width:0;margin-bottom:0}
 #lan .smallrow button{flex-shrink:0}
 #lan .details{color:#ccbae4;font-size:.91em}
-@media(max-height:535px){#lan .nethead{padding:8px 0}#lan .cab{padding-bottom:14px}#lan .pick button canvas{max-height:26vh;object-fit:cover}#lan .stack{gap:10px}#lan .card{padding:12px}#lan .status{padding:6px 0}#lan .roles .role{padding:6px}#lan button,#lan input,#lan select{min-height:36px;padding:4px 10px}}
-@media(max-width:690px){#lan .netGrid{grid-template-columns:1fr;gap:12px}#lan .nethead b{font-size:1.25em}#lan .nethead{gap:8px;padding:10px 0}#lan .nethead button{padding:7px 12px}#lan .pick{gap:5px}#lan .pick button{border-width:2px}#lan .pick button small{font-size:.7em;padding:0 2px}#lan .role{padding:7px}#lan .row{gap:6px}#lan .pick button b{font-size:.95em}#lan .roles{gap:6px}#lan .stack{gap:11px}#lan .cab{padding:0 12px 14px}#lan .list{max-height:none}#lan [data-id=info]{font-size:.8em}#lan .crest{display:none}}
+@media(max-height:535px){#lan .nethead{padding:8px 0}#lan .cab{padding-bottom:14px}#lan .pick button canvas{max-height:23vh}#lan .pick button b{padding:3px 0}#lan .stack{gap:10px}#lan .card{padding:12px}#lan .status{padding:6px 0}#lan .roles .role{padding:6px}#lan button,#lan input,#lan select{min-height:36px;padding:4px 10px}}
+@media(max-width:690px){#lan .netGrid{grid-template-columns:1fr;gap:12px}#lan .nethead b{font-size:1.25em}#lan .nethead{gap:8px;padding:10px 0}#lan .nethead button{padding:7px 12px}#lan .pick,#lan .skinRow{gap:5px}#lan .pick button{border-width:2px}#lan .pick button small{font-size:.7em;padding:0 2px}#lan .role{padding:7px}#lan .row{gap:6px}#lan .pick button b{font-size:.95em}#lan .roles{gap:6px}#lan .stack{gap:11px}#lan .cab{padding:0 12px 14px}#lan .list{max-height:none}#lan [data-id=info]{font-size:.8em}#lan .crest{display:none}}
+@media(max-height:535px) and (min-width:550px){
+ #lan[data-room] .cab{padding-bottom:8px}
+ #lan[data-room] .nethead{padding:3px 0;font-size:.9em}
+ #lan[data-room] .status{font-size:.85em;line-height:1.25;padding:3px 0}
+ #lan[data-room] .status[data-type=good]{display:none}
+ #lan[data-room] .stack{gap:6px;padding-top:5px}
+ #lan[data-room] h2{font-size:1.06em}
+ #lan[data-room] .roles .role{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 7px}
+ #lan[data-room] .roles .row{gap:8px;flex-wrap:nowrap;white-space:nowrap}
+ #lan[data-room] .who{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #lan[data-room] .pick button canvas{max-height:clamp(54px,calc(100vh - 278px),125px)}
+ #lan[data-room] .pick button b{padding:1px 0}
+ #lan[data-room] [data-id=hint]{font-size:.86em}
+}
 </style>
 <div class="cab">
  <header class="nethead"><b>♥　局域网对战</b><div data-id="info"></div><button data-id="back" type="button" aria-label="退出联机">返回选角</button></header>
@@ -109,12 +127,13 @@ const LanUI=(()=>{
    <div class="role" style="--tone:#86e8ff"><div class="row"><strong data-id="p2"></strong><span data-id="state1"></span></div><div class="who" data-id="who1"></div></div>
   </div>
   <div class="pick" data-id="pick"></div>
+  <div class="skinRow" data-id="skinRow" role="group" aria-label="切换各角色皮肤"></div>
   <div class="row"><span class="mini" data-id="hint"></span><button type="button" class="danger" data-id="leave">离开房间</button></div>
  </section>
 </div>`;
   document.body.appendChild(root);return root
  };
- function open(dispatch,initialStage=0,playGesture=()=>{}){
+ function open(dispatch,initialStage=0,playGesture=()=>{},saved=[],remember=()=>{}){
   if(typeof WebSocket!=='function'||typeof RTCPeerConnection!=='function')throw Error('当前浏览器不支持局域网对战');
   const root=mount(),$=id=>root.querySelector('[data-id="'+id+'"]'),show=(id,on)=>{$(id).hidden=!on};
   const status=(msg,type='info')=>{ $('status').textContent=msg;$('status').dataset.type=type };
@@ -124,14 +143,22 @@ const LanUI=(()=>{
   const make=(tag,t='')=>{const e=document.createElement(tag);e.textContent=t;return e};
   let mode='login_begin',waiting=false,pinned='',timeout=0;
   const stages=Art.screens;$('stage').selectedIndex=initialStage;$('name').value=load('name','');
+  const skins=Duel.cast.map((_,i)=>Wardrobe.valid(saved[i]));
   const buttons=Duel.cast.map((a,i)=>{
    const btn=make('button'),txt=make('b',a.name),flag=make('small');flag.hidden=true;
    btn.type='button';btn.style.setProperty('--tone',a.color);btn.setAttribute('aria-label','选择'+a.name);
-   for(const target of [btn,$('cover')]){
-    const canvas=make('canvas');canvas.width=canvas.height=176;Art.avatar(canvas,i);target.appendChild(canvas)
-   }
-   btn.append(txt,flag);btn.onclick=event=>{playGesture(event.pointerType);sess.choose(i)};
-   $('pick').appendChild(btn);return {btn,flag}
+   const avatar=make('canvas');avatar.width=avatar.height=176;Art.avatar(avatar,i);$('cover').appendChild(avatar);
+   const canvas=make('canvas');canvas.width=canvas.height=176;
+   const swap=make('button'),prefix=make('span','皮肤 '),num=make('span');
+   swap.type='button';prefix.className='prefix';swap.append(prefix,num);
+   swap.onclick=()=>{
+    skins[i]=(skins[i]+1)%Wardrobe.names.length;
+    if(sess.choices[sess.side]===i)sess.choose(i,skins[i]);
+    refresh()
+   };
+   btn.append(canvas,txt,flag);btn.onclick=event=>{playGesture(event.pointerType);sess.choose(i,skins[i])};
+   $('pick').appendChild(btn);$('skinRow').appendChild(swap);
+   return {btn,flag,swap,num,canvas,last:-1}
   });
   function form(kind){
    mode=kind;waiting=false;clearTimeout(timeout);
@@ -146,6 +173,7 @@ const LanUI=(()=>{
   }
   function refresh(){
    const inRoom=!!sess.room,login=!!sess.auth;
+   if(root.hasAttribute('data-room')!==inRoom){root.toggleAttribute('data-room',inRoom);root.querySelector('.cab').scrollTop=0}
    for(const el of ['account','lobby','room'])show(el,el===(inRoom?'room':login?'lobby':'account'));
    $('info').textContent=sess.auth?.name||'像素安可';
    $('submit').disabled=!sess.online||waiting;
@@ -156,16 +184,23 @@ const LanUI=(()=>{
     $('stageName').textContent=(sess.side&&!sess.connected?'正在同步舞台':stages[sess.stage])+'  ·  三局两胜';
     for(let n=0;n<2;n++){
      $('p'+(n+1)).textContent=(n===0?'房主':'客机')+(n===sess.side?' · 你':'');
-     $('state'+n).textContent=sess.choices[n]<0?(sess.connected?'选角中':'等待连接'):Duel.cast[sess.choices[n]].name;
+     $('state'+n).textContent=sess.choices[n]<0?(sess.connected?'选角中':'等待连接'):Duel.cast[sess.choices[n]].name+' · '+Wardrobe.names[sess.skins[n]];
      $('who'+n).textContent=sess.names[n]||'等待另一位玩家'
     }
-    buttons.forEach(({btn,flag},i)=>{
-     let side=sess.choices.indexOf(i);
-     btn.disabled=!sess.connected||side>=0&&side!==sess.side;
+    buttons.forEach((entry,i)=>{
+     const {btn,flag,swap,num,canvas}=entry;
+     const side=sess.choices.indexOf(i),other=side>=0&&side!==sess.side;
+     const skin=other?sess.skins[side]:skins[i];
+     if(entry.last!==skin){
+      Art.posePreview(canvas,i,skin);entry.last=skin;
+      num.textContent=Wardrobe.names[skin];
+      swap.setAttribute('aria-label',Duel.cast[i].name+'，皮肤 '+num.textContent+'，切换至下一套')
+     }
+     btn.disabled=!sess.connected||other;swap.disabled=other;
      btn.setAttribute('aria-pressed',String(side===sess.side));flag.hidden=side<0;
      flag.textContent=side===sess.side?'我方':'对手'
     });
-    $('hint').textContent=!sess.connected?'请让另一台设备在像素版房间列表中加入。':sess.choices[sess.side]!==-1?'等待对手选角，可更换角色。':'点选一位角色，双方选定后自动开赛。'
+    $('hint').textContent=!sess.connected?'请让另一台设备在像素版房间列表中加入。':sess.choices[sess.side]!==-1?'等待对手选角，可更换角色。':'下排切换皮肤，上排选角色。双方选定后自动开赛。'
    }else if(login){
     const el=$('rooms');el.replaceChildren();
     if(!sess.rooms.length)el.appendChild(make('p',sess.online?'还没有房间，创建一个邀请朋友吧。':'等待连接…'));
@@ -198,7 +233,11 @@ const LanUI=(()=>{
     case 'profile':
      clearTimeout(timeout);waiting=false;save('name',p.name);$('title').value=load('room.'+p.name,p.name+' 的房间');
      $('answer').value='';$('question').value='';status('已登录　'+p.wins+' 胜  '+p.losses+' 负','good');refresh();break;
-    case 'begin':root.hidden=true;break;
+    case 'begin':{
+     const id=p.ids[p.side];
+     if(skins[id]===p.skins[p.side])remember(id,skins[id]);
+     root.hidden=true;break
+    }
     case 'end':
      clearTimeout(timeout);
      if(p.stay){root.hidden=false;pinned=p.reason;refresh();scores()}

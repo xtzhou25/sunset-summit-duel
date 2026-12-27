@@ -9,6 +9,7 @@
   phase:'menu',overlay:null,net:null,lobby:false,pointer:{x:-20,y:-20},items:[],time:0,age:0,side:0,next:[1,0],mode:0,
   music:choice('music',3,0,5),fixed:choice('fixed',-1,-1,2),disc:0,preview:false,
   mute:option('mute',false),reduced:option('reduced',matchMedia('(prefers-reduced-motion: reduce)').matches),
+  skins:cast.map((_,id)=>choice('skin'+id,0,0,Wardrobe.names.length-1)),skinDraft:0,skinSide:0,skinPose:0,
   page:0,sweets:false,option:0,stage:0,arena:0,level:1,dummy:0,touch:matchMedia('(pointer: coarse)').matches,boxes:false,
   held:[{},{}],pads:[['dash',302,611,46,'冲刺'],['punch',967,608,50,'拳'],['kick',1077,598,49,'踢'],['heavy',1011,494,48,'重拳'],['spin',1121,479,47,'回旋'],['cast',1190,574,52,'专属']],
   joy:null,game:null,round:1,wins:[0,0],grey:[100,100],wait:[0,0],fx:[],shake:0,light:0,encore:0,encoreSide:0,leg:0,tour:[],totals:[],notice:null
@@ -28,8 +29,8 @@
  function refreshPad(){
   score();
   document.body.classList.toggle('play',!!(active()&&!S.overlay&&S.touch));
-  canvas.setAttribute('aria-label',S.overlay?({help:'操作说明',pause:'暂停',book:'应援图鉴',music:'对战唱片 · '+Music.tracks[S.disc].name+'，回车试听，上下换曲，左右音量'}[S.overlay])+'，Esc 返回':
-     S.phase==='menu'?'决战日不落之巅 '+Duel.version+'。A D 选择，Tab 换边，回车对战。按 N 进入局域网，H 查看操作，V 试听对战音乐。':
+  canvas.setAttribute('aria-label',S.overlay?({help:'操作说明',pause:'暂停',book:'应援图鉴',skins:cast[S.next[S.skinSide]].name+'，皮肤 '+Wardrobe.names[S.skinDraft]+'，左右选择，上下换动作，回车确定',music:'对战唱片 · '+Music.tracks[S.disc].name+'，回车试听，上下换曲，左右音量'}[S.overlay])+'，Esc 返回':
+     S.phase==='menu'?'决战日不落之巅 '+Duel.version+'。A D 选择，Tab 换边，C 选择皮肤，回车对战。按 N 进入局域网，H 查看操作，V 试听对战音乐。':
      S.phase==='result'?'比赛结束。回车继续，Esc 返回选角。':
      (S.net?'局域网 '+(S.net.side?'客机':'房主')+' · ':'')+cast[S.next[0]].name+' 对阵 '+cast[S.next[1]].name+'，Esc 暂停');
  }
@@ -60,10 +61,13 @@
  // In LAN only the host advances Duel. The guest streams its local controls and
  // renders authoritative tick snapshots, including every one-shot hit event.
  let client=null,serial=0,received=0,oldMode=0,queuedFX=[],pingMs=null;
+ function rememberSkin(id,skin){
+  S.skins[id]=Wardrobe.valid(skin);save('skin'+id,S.skins[id])
+ }
  function openLAN(){
   if(client||S.phase!=='menu')return;
   blink(2);release();pingMs=null;oldMode=S.mode;S.lobby=true;
-  try{client=LanUI.open(networkEvent,S.stage,type=>{FX.arm();display.gesture(type)})}
+  try{client=LanUI.open(networkEvent,S.stage,type=>{FX.arm();display.gesture(type)},S.skins,rememberSkin)}
   catch(e){S.lobby=false;client=null;S.notice={text:'浏览器暂不支持联机，请使用 Chrome 或 Edge',until:S.time+240}}
  }
  function sendState(force=false){
@@ -102,7 +106,7 @@
  function networkEvent(ev,p){
   switch(ev){
    case 'begin':
-    S.lobby=false;S.net={side:p.side,names:p.names,ms:pingMs,votes:[false,false]};
+    S.lobby=false;S.net={side:p.side,names:p.names,skins:p.skins||[0,0],ms:pingMs,votes:[false,false]};
     S.next=p.ids;S.stage=p.stage;S.mode=4;S.leg=0;S.side=p.side;S.notice=null;
     serial=received=0;queuedFX=[];commence();sendState(true);break;
    case 'status':
@@ -132,6 +136,17 @@
   pick(n){
    if(n===S.next[1-S.side])S.next[1-S.side]=S.next[S.side];
    S.next[S.side]=n;blink(n)
+  },
+  skins(side){
+   S.skinSide=side;S.skinDraft=S.skins[S.next[side]];S.skinPose=0;
+   F.panel('skins')
+  },
+  trySkin(n){S.skinDraft=wrap(n,Wardrobe.names.length);refreshPad();blink(S.skinDraft)},
+  pose(n){S.skinPose=wrap(n,3);blink(S.skinPose)},
+  applySkin(){
+   const id=S.next[S.skinSide];
+   rememberSkin(id,S.skinDraft);
+   S.overlay=null;release();refreshPad();blink(id)
   },
   random(){
    const pool=cast.map((_,i)=>i).filter(i=>!S.next.includes(i));S.next[1]=pool[rand(pool.length)];blink(S.next[1])
@@ -226,7 +241,13 @@
   if(key==='KeyV'&&(!S.overlay&&S.phase==='menu'||S.overlay==='pause')){F.panel('music');return}
   if(S.overlay){
    if(key==='Escape'||key==='Backspace'){F.close();return}
-   if(S.overlay==='music'){
+   if(S.overlay==='skins'){
+    if(left||right)F.trySkin(S.skinDraft+(left?-1:1));
+    else if(up||dn)F.pose(S.skinPose+(up?-1:1));
+    else if(ok)F.applySkin();
+    else if(key==='KeyC')F.close();
+    else if(/^(Digit|Numpad)[0-3]$/.test(key))F.trySkin(+key.at(-1))
+   }else if(S.overlay==='music'){
     if(up||dn)F.listen(wrap(S.disc+(up?-1:1),3));
     else if(left||right)F.volume(right?1:-1);
     else if(ok)F.listen(S.disc);
@@ -243,7 +264,7 @@
    return
   }
   if(S.phase==='menu'){
-   if(key==='KeyN')F.lan();else if(ok)F.start();else if(left||right)F.pick(wrap(S.next[S.side]+(left?-1:1),5));
+   if(key==='KeyN')F.lan();else if(key==='KeyC')F.skins(S.side);else if(ok)F.start();else if(left||right)F.pick(wrap(S.next[S.side]+(left?-1:1),5));
    else if(up||dn)F.mode(S.mode+(up?-1:1));
    else if(key==='Tab')F.side(1-S.side);else if(key==='KeyR')F.random();
    else if(key==='KeyQ'||key==='KeyE')F.stage(key==='KeyQ'?-1:1);else if(key==='KeyT')F.setting(1);
@@ -262,7 +283,7 @@
  }
  window.addEventListener('keydown',e=>{
   if(!ready||S.lobby||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
-  let key=e.code;if(!p1[key]&&!p2[key]&&!/^(Tab|Space|Escape|Backspace|NumpadEnter|Enter|Key[MHFPGRQETBNV])$/.test(key))return;
+  let key=e.code;if(!p1[key]&&!p2[key]&&!/^(Tab|Space|Escape|Backspace|NumpadEnter|Enter|Key[MHFPGRQETBNVC])$/.test(key))return;
   e.preventDefault();if(e.repeat)return;FX.arm();
   if(active()&&!S.overlay&&(p1[key]||p2[key])){
    const i=p2[key]&&S.mode===2?1:0,k=p1[key]||p2[key];
@@ -331,7 +352,7 @@
   if(pt?.key&&pt.el)pt.el.classList.remove('press');
   if(pt?.item&&e.type==='pointerup'){
    S.pointer=xy(e);let target=hit(S.pointer);if(target?.name===pt.item){
-    if(/^(?:card[0-4]|mode[0-3]|start|train|music|disc[0-2])$/.test(pt.item))display.gesture(e.pointerType);
+    if(/^(?:card[0-4]|mode[0-3]|skins[01]|start|train|music|disc[0-2])$/.test(pt.item))display.gesture(e.pointerType);
     target.fn();paint=true
    }
   }
@@ -355,7 +376,7 @@
    const old=padHistory.get(pad.index)||{},pressed=k=>actions[k]&&!old[k];
    padHistory.set(pad.index,actions);
    if(!active()||S.overlay){
-    for(let [k,code] of Object.entries({left:'ArrowLeft',right:'ArrowRight',up:'ArrowUp',low:'ArrowDown',kick:'Enter',spin:'Escape',dash:'Tab',cast:'KeyE',punch:'KeyH',pause:S.overlay?'Escape':'Enter'}))if(pressed(k)){FX.arm();uiKey(code);break}
+    for(let [k,code] of Object.entries({left:'ArrowLeft',right:'ArrowRight',up:'ArrowUp',low:'ArrowDown',kick:'Enter',spin:'Escape',dash:'Tab',cast:'KeyE',punch:'KeyH',heavy:'KeyC',pause:S.overlay?'Escape':'Enter'}))if(pressed(k)){FX.arm();uiKey(code);break}
    }else if(pressed('pause'))F.pause();
    else{
     const i=S.mode===2?j:0;
