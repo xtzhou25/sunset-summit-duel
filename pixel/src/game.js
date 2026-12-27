@@ -21,7 +21,7 @@
  const keys=new Map(),points=new Map(),pads=[new Set(),new Set()];
  let edges=[{},{}],actions=[[],[]],tap=[{},{}],lastActive=0,ready=false,touchJoy=null,prior=null,paint=true;
  const active=()=>S.phase==='fight'||S.phase==='count';
- function change(phase){S.phase=phase;S.age=0;if(phase==='count')S.rang=false;S.overlay=null;prior=null;release();paint=true;refreshPad()}
+ function change(phase){if(phase==='menu')S.camera=null;S.phase=phase;S.age=0;if(phase==='count')S.rang=false;S.overlay=null;prior=null;release();paint=true;refreshPad()}
  let blurred=false;
  const battleTrack=()=>S.fixed>=0?S.fixed:S.phase==='menu'?S.stage:S.arena;
  function score(){
@@ -54,6 +54,7 @@
   if(S.mode===3&&S.next[0]===2){S.game.p[0].x=465;S.game.p[1].x=815}
   S.grey=[100,100];S.wait=[0,0];S.fx=[];S.shake=S.light=S.encore=0;
   change(skip?'fight':'count');if(skip)S.age=180;
+  DuelCamera.update(S);
   if(S.net){client.round=S.round;client.resetInput()}
  }
  // Detect crossing the contact frame. LAN snapshots can skip individual ticks.
@@ -110,6 +111,7 @@
   g.shots=data.shots;g.clock=data.clock;g.tick=data.tick;g.winner=data.winner;g.reason=data.reason;
   for(let i=0;i<2;i++)Object.assign(g.p[i],data.p[i]);
   if(!!S.overlay!==data.paused)remotePause(data.paused);
+  DuelCamera.update(S);
   g.events=data.events;cues();g.events=[];paint=true
  }
  function networkEvent(ev,p){
@@ -479,6 +481,7 @@
     }
     break
   }
+  if(S.game)DuelCamera.update(S);
   if(S.net&&(S.phase!=='result'||S.age===0))sendState(S.age===0||(S.phase==='count'&&S.age===RoundIntro.strike));
  }
  function fatal(e){
@@ -495,9 +498,27 @@
    jumpPad.textContent=state==='ready'?'二段跳':'跳'
   }
  }
+ // Measure delivered frames, not nominal device capability. Require
+ // sustained misses rather than a single load, rotation or tab switch.
+ // Keep the choice stable through rematches and local to this page.
+ let samples=0,late=0,elapsed=0;
+ function adaptScenery(ms){
+  if(S.lightScenery)return;
+  if(!active()||S.reduced||S.overlay||document.hidden||ms>150){samples=late=elapsed=0;return}
+  if(ms<=0)return;
+  elapsed+=ms;
+  if(ms>23)late++;
+  // Use actual presentation intervals. A 60 Hz RAF can deliver two ticks
+  // followed by zero when its timestamp straddles a simulation boundary.
+  if(++samples===30){
+   if(late>=14&&elapsed>750)S.lightScenery=true;
+   samples=late=elapsed=0
+  }
+ }
  function frame(now){
   try{
    if(!last)last=now;
+   adaptScenery(now-last);
    accum+=Math.min(150,Math.max(0,now-last));last=now;
    let dt=1000/60;while(accum>=dt){tick();accum-=dt}
    const gap=S.lobby?30:S.overlay?6:S.phase==='menu'||S.phase==='result'?2:1;

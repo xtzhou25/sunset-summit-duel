@@ -4,7 +4,7 @@
 const Duel=(()=>{
  const Heart=typeof module!=='undefined'&&module.exports?require('./heart.js'):HeartMove;
  const W=1280,H=720,FLOOR=602,LEFT=128,RIGHT=1152,LIMIT=3600,CD=240,DIST=178;
- const GRAVITY=.96,CEILING=316;
+ const GRAVITY=.96,CEILING=532;
  const cast=[
   {name:'小因',en:'YORU',taste:'葡萄布蕾',skill:'喵波',art:'疾走压制',tip:'喵波向前飞出，追着它冲刺近身。',color:'#cb91ff',hi:'#f1cdff',deep:'#7746be',speed:6.6,cd:222,power:1,jump:21.4},
   {name:'小鱼',en:'NAYU',taste:'芒果布丁',skill:'爱心波',art:'跃起空袭',tip:'起跳发射斜向爱心，越过地面攻势。',color:'#ffde49',hi:'#fff69f',deep:'#bb6517',speed:5.9,cd:234,power:1,jump:22.1},
@@ -71,8 +71,12 @@ const Duel=(()=>{
  function launch(g,f,dir){
   const air=f.y>0;
   if(air){
-   // Preserve the first arc on a quick double tap. A late tap can also save a fall.
-   const rise=Math.min(CEILING-f.y,Math.max(182,288-f.y));
+   // The second impulse keeps some of the initial ascent on a quick tap.
+   // Timing it near the apex earns the full height of both arcs. Half a
+   // gravity step accounts for moving before applying gravity in advance().
+   const lift=.46*cast[f.id].jump**2/GRAVITY;
+   const carry=.62*Math.max(0,f.vy)**2/(2*GRAVITY);
+   const rise=Math.min(CEILING-f.y,Math.max(lift+carry,314-f.y));
    f.vy=Math.max(1,Math.sqrt(2*GRAVITY*rise)-GRAVITY/2);
    f.vx=dir?dir*8.45:f.vx*.6
   }else{
@@ -185,6 +189,10 @@ const Duel=(()=>{
   if(h.age>=Heart.freeAt){b.hold=null;b.immune=7;b.backAge=0;emit(g,'rise',{i:b.i,x:b.x,y:0})}
  }
  const shotSpeed=[10,9,0,8,0];
+ // Spawn above even a boosted cake's radius at maximum jump height. Keep
+ // the telegraph and the original contact time on standing targets (15f).
+ const cakeTop=900,cakeSpeed=12+(cakeTop-615)/15;
+ const cakeY=n=>cakeTop-cakeSpeed*n-1.1*n*(n-1)/2;
  function waveHeight(id,age){
   return id===0?132+10*Math.sin(age*.21):41+Math.abs(Math.sin((age+9)*.125))*77
  }
@@ -194,7 +202,7 @@ const Duel=(()=>{
   const age=q.age-back;
   if(q.id===4){
    const n=Math.max(0,age-(q.super?8:17));
-   return [0,q.y-(615-12*n-1.1*n*(n-1)/2)]
+   return [0,q.y-cakeY(n)]
   }
   const y=q.id===1?(q.y>60?q.y+2.85*back:60):waveHeight(q.id,age);
   return [-back*shotSpeed[q.id],q.y-y]
@@ -204,7 +212,7 @@ const Duel=(()=>{
   const shot={i:f.i,id,dir,age:0,super:f.boost,x:f.x+dir*112,y:f.y+121,origin:f.x,vx:dir*shotSpeed[id],
    r:[36,35,0,35,53][id]+(f.boost?12:0),dmg:[12,13,0,14,17][id]+(f.boost?9:0),high:false,low:false,delay:0};
   if(id===1){shot.y=f.y+113;shot.vy=-2.85}
-  if(id===4){shot.x=b.x;shot.y=615;shot.vy=-12;shot.delay=f.boost?8:17}
+  if(id===4){shot.x=b.x;shot.y=cakeTop;shot.delay=f.boost?8:17}
   g.shots.push(shot);
   emit(g,'fire',{i:f.i,id,x:shot.x,y:shot.y,dir,super:f.boost})
  }
@@ -233,7 +241,7 @@ const Duel=(()=>{
    if(s.id===0)s.y=waveHeight(s.id,s.age);
    if(s.id===1)s.y=Math.max(60,s.y+s.vy);
    if(s.id===3){s.y=waveHeight(s.id,s.age);s.low=s.y<86}
-   if(s.id===4){s.y+=s.vy;s.vy-=1.1}
+   if(s.id===4)s.y=cakeY(s.age-(s.super?8:17));
    if(s.x<-90||s.x>1370||s.age>149||(s.id===4&&s.y<24)){s.gone=true;emit(g,'poof',{x:s.x,y:s.y,i:s.i})}
   }
   for(let a of g.shots)for(let b of g.shots){

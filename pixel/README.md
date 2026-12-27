@@ -24,6 +24,20 @@
 
 操作设计参考[空中跳跃与回场](https://www.smashbros.com/wii/en_us/howto/basic/basic03.html)、[空中加速和制动](https://www.ssbwiki.com/Air_acceleration)和[格斗摇杆的拳脚布局讨论](https://www.reddit.com/r/StreetFighter/comments/1b55amx/)。特效节奏参考[樱井政博的动作停顿讲解](https://www.youtube.com/watch?v=OdVkEOzdCPw)和 [Riot 的特效课程](https://www.riotgames.com/en/artedu/visual-effects)。角色、锣、投射物和特效使用本项目的像素风格绘制。
 
+## 舞台景深与双人镜头
+
+贴身时镜头推近，拉开距离时镜头后退。单人高跳时，地面上的对手仍在画面内。两人一起跳，镜头会跟着较低的一位向上移动。血条、计时器和按键位置保持固定。想固定全景，可以在暂停菜单开启「减少动态效果」。
+
+一段跳的速度和重力保持原值。快速连按可以提早在空中转向，等到第一次跳跃接近最高点再按一次能跳得更高。以脚底离地高度计算，五人在起跳约 0.38 秒后接二段跳可到约 456～517 个单位。小哈的蛋糕从最高点上方落下，击中地面站立对手的时机保持不变。
+
+- 日不落天台的夕阳、云、城市、江面、游船和栏杆依次向前铺开。
+- 奶油海岸的帆船经过灯塔，窗框、棕榈树和甜品柜各有遮挡关系。
+- 午夜返场的灯墙、翼心灯牌、灯球、追光和音箱分层移动。
+
+`src/camera.js` 在固定的 60 Hz 模拟步或房主快照上推进镜头。联机仍传原有位置与速度，镜头不会改动碰撞坐标。`src/stages.js` 在进入舞台时缓存景层，更换舞台或回到选角时释放。舞台地板、角色、判定框和技能共用一个变换。如果连续掉帧，背景会以两格为一个像素合成。角色、特效、文字与触控仍按原精度绘制。
+
+镜头设计参考 [Unity 的多目标取景](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/CinemachineGroupFraming.html)与 [Godot 的 2D 视差说明](https://docs.godotengine.org/en/stable/tutorials/2d/2d_parallax.html)，在现有 Canvas 2D 渲染器中实现。
+
 ## 对战唱片
 
 [直接试听](https://mirugumi.space/minigame/duel/?music=1) · [曲目表、混音与循环说明](MUSIC.md)
@@ -60,6 +74,7 @@ node tools/serve.mjs 8784
 node tools/build.mjs dist
 node tests/combat.cjs
 node tests/air.cjs dist/SunsetSummitPixel.html
+node tests/camera.cjs
 node tests/modes.cjs dist/SunsetSummitPixel.html
 node tests/display.cjs dist/SunsetSummitPixel.html
 node tests/skins.cjs dist/SunsetSummitPixel.html
@@ -73,6 +88,7 @@ node tests/sim.cjs 60
 npm install --prefix .. --no-save --no-package-lock ws@8.23.4 @roamhq/wrtc@0.10.0 @napi-rs/canvas@0.1.100
 node tests/music.cjs dist/SunsetSummitPixel.html
 node tests/effects.cjs dist/SunsetSummitPixel.html
+node tests/camera.cjs dist/SunsetSummitPixel.html --paint
 node tests/skins.cjs dist/SunsetSummitPixel.html --paint
 node tests/lan.cjs ../server/lan_signal_server.js
 node tests/duo.cjs ../server/lan_signal_server.js dist/SunsetSummitPixel.html

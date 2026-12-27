@@ -495,8 +495,10 @@ const BattleFX=(()=>{
   if(q.id===4)marker(g,q,reduced);
   if(q.delay)return;
   const tone=cast[q.id],cake=q.id===4,boost=q.super,scale=boost?1.27:1;
-  const length=Math.min(cake?8:18,q.age-(cake?(boost?8:17):0));
-  stamp(g,q.x,FLOOR-q.y,q.dir,cake?135:236,cake?317:193,()=>{
+  // With the higher drop, six samples span the full old wake length.
+  // Keep the last shard inside the 256 x 256 stamp even on a miss.
+  const length=Math.min(cake?6:18,q.age-(cake?(boost?8:17):0));
+  stamp(g,q.x,FLOOR-q.y,q.dir,cake?135:236,cake?362:193,()=>{
    // Taper the wake toward earlier positions, including each peach bounce.
    if(!reduced&&length>0){
     const trail=[];

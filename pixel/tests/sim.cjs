@@ -13,7 +13,7 @@ for(let a=0;a<5;a++)for(let b=0;b<5;b++)if(a!==b){
     const [clip,idx]=D.pose(f,g.tick);const frame=A.clips[clip]?.[idx];
     if(!Number.isInteger(frame))throw Error(JSON.stringify({clip,idx,f}));
     assert.ok([f.x,f.y,f.vx,f.vy,f.guard,f.life,f.pop].every(Number.isFinite));
-    assert.ok(f.x>=D.LEFT&&f.x<=D.RIGHT&&f.y>=0&&f.y<330);
+    assert.ok(f.x>=D.LEFT&&f.x<=D.RIGHT&&f.y>=0&&f.y<=D.CEILING);
     assert.ok(f.life>=0&&f.life<=100&&f.pop>=0&&f.pop<=100&&f.guard>=0&&f.guard<=100);
    }
    for(let e of g.events){

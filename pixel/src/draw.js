@@ -235,30 +235,8 @@ const Art=(function(){
   small('controls',1048,652,176,47,'操作说明',()=>F.panel('help'),false,22)
  }
 
- function stage(){
-  const n=S.arena,m=imgs[scenes[n]];scenery(m);
-  fill(-extra,0,W+extra*2,610,grad(0,615,'#17093666','#25123816','#1f12442b','#25123f0b'));
-  if(!S.reduced){
-   g.save();g.globalCompositeOperation='lighter';
-   if(n!==1)for(let side of [-1,1]){
-     const ax=640+side*(n===2?376:475),ay=n===2?92:108,tx=ax-side*(254+Math.sin(clock/60+side)*200);
-     poly(grad(ay,510,'#ffe5d31d','#e97dda01'),[[ax-9,ay],[ax+9,ay],[tx+87,510],[tx-87,510]])
-   }
-   for(let d of decor.slice(0,54)){
-     let y=(d.y+(n===1?.14:.25)*clock*d.s)%482;
-     let v=Math.sin(clock*.06+d.p*4);if(v>.43)pixStar(d.x,y,3+d.s*5*v,n===1?'#fff8d4':'#ffac82')
-   }
-   g.restore()
-  }
-  const shadeTop=grad(0,198,'#140a2bb6','#140a2b75','#160e3200');fill(-extra,0,W+extra*2,198,shadeTop);
-  fill(-extra,621,W+extra*2,99,grad(621,720,'#26124b00','#13082ae0'));
-  for(let i=-Math.ceil(extra/41);i<31+Math.ceil(extra/41);i++){
-   const x=41*i+4,y=702+R(Math.sin(i*3.7)*8),col='#1b0e30';
-   plate(x-18,y-9,35,31,col,12);fill(x-24,y+8,47,24,col);
-   let a=(S.reduced?0:Math.sin(clock*.08+i*.68))*11,y2=y-30+R(9*Math.cos(i*6.1)),c=cast[(i+53)%5].color;
-   g.save();g.translate(x+14,y2);g.rotate(.04*a);
-   fill(-4,-4,9,33,col);fill(-3,-2,6,21,c);fill(-1,-1,2,16,paper);g.restore()
-  }
+ function stage(view){
+  StageArt.paint(g,imgs[scenes[S.arena]],S.arena,view,clock,extra,S.lightScenery,S.reduced)
  }
  function meter(x,y,w,h,r,c1,c2,flip=false){let a=R(clamp(r,0,1)*w),sx=x+(flip?w-a:0);
   fill(x,y,w,h,'#100b22');fill(sx,y,a,h,c2);fill(sx,y,a,R(h*.65),c1);fill(sx,y,a,Math.max(2,R(h*.18)),'#ffeedd65')
@@ -305,10 +283,10 @@ const Art=(function(){
   label(S.mode===3?'练习':'ROUND '+S.round,640,33,17,'#edd5ff');
   if(S.mode===3){label('∞',640,72,48,gold)}else label(center,640,72,53,game.clock<=600?pink:paper,'center',null,0,true);
   for(let i of [-1,1])pixStar(640+i*47,70,6,gold);
-  if(S.net)label('局域网   '+(S.net.ms?S.net.ms+' ms':'直连'),640,134,20,gold,'center',ink,4);
-  if(S.mode===1)label('巡演 '+(S.leg+1)+'/4',640,134,23,paper,'center',ink,5,true);
+  if(S.net)label('局域网   '+(S.net.ms?S.net.ms+' ms':'直连'),484,124,20,gold,'center',ink,4);
+  if(S.mode===1)label('巡演 '+(S.leg+1)+'/4',484,124,23,paper,'center',ink,5,true);
   if(S.phase==='fight'||S.phase==='count'){
-   tool('pause',640,S.mode===1||S.net?177:142,'pause',F.pause,S.touch?64:42);
+   tool('pause',640,142,'pause',F.pause,S.touch?64:42);
    if(S.mode===3){
     if(game.p[0].id===2&&S.phase==='fight'&&game.p.every(f=>f.y<100)){
      const f=game.p[0],r=game.p[1];
@@ -326,19 +304,21 @@ const Art=(function(){
   // Heart practice begins inside grab range. Keep the referee clear of both
   // faces, then ease into the true spawn positions before controls go live.
   const [a,b]=S.game.p,gap=Math.abs(a.x-b.x);
-  const pad=Math.max(0,(S.reduced?716:550)-gap)*.5;
+  const pad=Math.max(0,(S.reduced?1090:550)-gap)*.5;
   const t=S.reduced?0:clamp((S.age-65)/(RoundIntro.frames-66),0,1);
   return f.x+(f.i?pad:-pad)*(1-t*t*(3-2*t))
  }
- function fighter(f){
+ function fighter(f,view){
   const result=(S.phase==='finish'&&!freezeKO())||S.phase==='result',winner=S.game.winner;
   let [clip,frame]=Duel.pose(f,S.game.tick);
-  let x=entranceX(f),y=FLOOR-f.y;
+  const altitude=DuelCamera.height(f,S.phase,S.age,S.game.reason);
+  let x=entranceX(f),y=FLOOR-altitude;
   if(S.phase==='count'&&S.age<51){clip='intro';frame=Math.floor(S.age/6)%10}
   if(S.phase==='count'&&S.age>=51&&S.age<64){clip='ready';frame=Math.min(2,Math.floor((S.age-51)/4))}
   if(result){
    const end=S.phase==='result'?S.age+125:S.age;
-   if(f.i===winner){clip='win';frame=Math.floor(end/12)%3;y=FLOOR-(!S.reduced?Math.max(0,Math.sin(end/6))*13:0)}
+   if(altitude>0){clip='jump';frame=2}
+   else if(f.i===winner){clip='win';frame=Math.floor(end/12)%3;y=FLOOR-(!S.reduced?Math.max(0,Math.sin(end/6))*13:0)}
    else if(winner>=0){clip='down';frame=end<15?0:1;y=FLOOR}
    else {clip='idle';frame=R(end/9)%8;y=FLOOR}
   }
@@ -347,7 +327,7 @@ const Art=(function(){
    let step=-1;
    if(clip==='walk')step=R(f.stride*2)%frames.length;
    if(clip==='win')step=Math.floor((clock/3.5)%frames.length);
-   if(clip==='jump'&&!f.landing)step=clamp(R(3-f.vy/6),0,6);
+   if(clip==='jump'&&!f.landing&&!result)step=clamp(R(3-f.vy/6),0,6);
    if(clip==='dash')step=R((9-f.dash)/2.4)%frames.length;
    if(f.act===clip&&frames.length>old.length){
     const start=frames.indexOf(old[frame]),finish=frames.indexOf(old[frame+1]);
@@ -373,8 +353,14 @@ const Art=(function(){
   if(!result)BattleFX.gather(g,f,S.reduced);
   if(!S.clean&&S.phase==='fight'&&S.age<116&&f.y<8&&!f.hold&&!f.act&&S.game.p[1-f.i].y<80){
    let tag=S.net?(f.i===S.net.side?'我方':'对手'):f.i?(S.mode===2?'2P':S.mode===3?'陪练':'CPU'):'1P';
-   let cy=y-358+Math.sin(clock/7)*4;label(tag,x,cy,23,f.i?cyan:pink,'center',ink,5,true);
-   poly(f.i?cyan:pink,[[x-7,cy+16],[x+7,cy+16],[x,cy+25]])
+   const z=view.zoom,py=view.y+z*(y-348)-26;
+   // Fixed-size player markers remain legible in the reduced-motion view.
+   const tip=S.mode===3&&S.game.p[0].id===2;
+   if(py>=(tip?222:186)){
+    g.save();g.translate(x,y-348-(26+(S.reduced?0:Math.sin(clock/7)*4))/z);
+    g.scale(1/z,1/z);label(tag,0,0,23,f.i?cyan:pink,'center',ink,5,true);
+    poly(f.i?cyan:pink,[[-7,14],[7,14],[0,23]]);g.restore()
+   }
   }
  }
  function damage(d,view){
@@ -385,14 +371,6 @@ const Art=(function(){
   if(d.size>=32)label(d.text,x,y+4,size,'#b23a60','center',ink,8,true);
   label(d.text,x,y,size,d.c,'center',ink,5,true);
   g.restore()
- }
- // Pull back around the pair, keeping the horizon, HUD and touch targets fixed.
- // Use the same height function on host and guest, independent of render cadence.
- function framing(p){
-  const settle=S.phase==='finish'?clamp(1-(S.age-9)/20,0,1):S.phase==='result'?0:1;
-  const t=S.reduced?1:settle*clamp(Math.max(p[0].y,p[1].y)/Duel.CEILING,0,1);
-  const pull=.28*t*t*(2-t),pivot=S.reduced?W/2:W*.21+(p[0].x+p[1].x)*.29;
-  return {zoom:1-pull,x:R(pivot*pull),y:R((FLOOR+88)*pull)}
  }
  function freezeKO(){
   return S.phase==='finish'&&S.game.reason==='K.O.'&&S.age<10&&!S.reduced
@@ -432,15 +410,26 @@ const Art=(function(){
   word(title,0,0,ko?111:77,gold,'#e6456f');g.restore()
  }
  function arena(){
-  const game=S.game;
-  stage();
+  const game=S.game,view=DuelCamera.view(S);
+  stage(view);
   const light=freezeKO()?Math.max(S.light,6):S.light;
   if(light&&!S.reduced)fill(-extra,0,W+extra*2,H,'rgba(21,5,48,'+light*.052+')');
-  g.save();const shake=S.reduced?0:S.shake;
-  const view=framing(game.p);
-  g.translate(view.x,view.y);g.scale(view.zoom,view.zoom);
-  if(shake)g.translate(R(Math.sin(1.61*shake)*S.recoil*shake*.82),R(shake*.38*Math.sin(shake*1.4)));
-  for(let f of game.p)shadow(entranceX(f),FLOOR+7,194-f.y*.33);
+  g.save();g.translate(view.x,view.y);g.scale(view.zoom,view.zoom);
+  for(let f of game.p){
+   const h=DuelCamera.height(f,S.phase,S.age,game.reason);
+   const x=entranceX(f),w=194-112*h/Duel.CEILING;
+   shadow(x,FLOOR+7,w);
+   // A narrow reflection under the airborne player gives a horizontal
+   // reference for steering. Leave the cake target and the other feet clear.
+   if(h>96&&S.phase==='fight'&&Math.abs(x-game.p[1-f.i].x)>148&&
+      !game.shots.some(q=>q.id===4&&Math.abs(x-q.x)<154)){
+    const glow=cast[f.id];
+    g.save();g.globalAlpha=clamp((h-96)/223,0,1)*.83;
+    fill(x-w*.48,FLOOR+8,w*.96,4,glow.color);
+    fill(x-w*.3,FLOOR+6,w*.6,5,glow.hi);
+    fill(x-9,FLOOR+3,18,4,paper);g.restore()
+   }
+  }
   const [one,two]=game.p;
   const firstOnTop=Math.abs(one.y-two.y)>118?one.y>two.y:(one.act==='charm'||one.act&&!two.act);
   const who=firstOnTop?[1,0]:[0,1];
@@ -458,7 +447,7 @@ const Art=(function(){
   for(let i of who){
    const f=game.p[i];
    for(const d of S.fx)if(d.air&&d.i===i)BattleFX.draw(g,d,S.reduced,f,game.p[1-i]);
-   fighter(f)
+   fighter(f,view)
   }
   if(S.phase==='fight')for(let f of game.p)if(f.hold)HeartArt.receive(g,f.x,FLOOR,f.hold,S.reduced);
   for(const q of game.shots)BattleFX.shot(g,q,S.reduced);
@@ -485,7 +474,7 @@ const Art=(function(){
    label('安可！ '+a.taste,640,210,31,gold,'center',null,0,true)
   }
   if(S.phase==='fight'&&!S.overlay){
-   if(S.touch&&!S.display.portrait)touchpad();
+   if(S.touch&&!S.display.portrait)touchpad(view);
    else if(!S.touch){
     plate(90,646,1100,55,'#140b2edf',9);
     if(S.mode===2){
@@ -501,16 +490,24 @@ const Art=(function(){
    }
   }
  }
- function touchpad(){
+ function touchpad(view){
   // Fade pads behind a fighter when the fight moves into a corner.
-  const view=framing(S.game.p);
-  const overlap=(x,y,r)=>S.game.p.some(f=>{
-   const foot=view.y+view.zoom*(FLOOR-f.y);
-   return Math.abs(x-view.x-f.x*view.zoom)<r+93*view.zoom&&y>foot-310*view.zoom-r&&y<foot+r
-  });
+  // Fade the entire control, including the glyph, as it crosses a face.
+  // A graded edge avoids a flicker when a sprite skims a button.
+  const z=view.zoom,cover=(x,y,r,face=false)=>{
+   let a=0;
+   for(const f of S.game.p){
+    const dx=Math.abs(x-view.x-f.x*z),foot=view.y+(FLOOR-f.y)*z;
+    const dy=foot-y;
+    const dxEdge=dx-r-(face?86:118)*z;
+    const dyEdge=Math.max(dy-(face?292:334)*z,(face?148*z:-12)-dy)-r;
+    a=Math.max(a,clamp((14-Math.max(dxEdge,dyEdge))/42,0,1))
+   }
+   return a
+  };
   g.save();
   const joy=S.joy||{x:S.stickX??140,y:555,dx:0,dy:0};
-  g.globalAlpha=overlap(joy.x,joy.y,95)?.43:.7;
+  g.globalAlpha=.7-.48*cover(joy.x,joy.y,95);
   for(let [r,c] of [[99,ink],[94,'#baa4da'],[90,plum]]){g.fillStyle=c;g.beginPath();g.arc(joy.x,joy.y,r,0,2*M);g.fill()}
   for(let n of [-1,1]){
    chevron(joy.x+n*68,joy.y,n);
@@ -523,19 +520,22 @@ const Art=(function(){
    const f=S.game.p[S.net?.side||0],second=jump&&f.airReady,spent=jump&&f.y&&!second;
    const tone=spent?'#736387':second?'#ffea7d':jump?'#6ef4dc':id==='cast'?gold:id==='dash'?cyan:id==='kick'||id==='spin'?'#c7b2ff':'#ff90c6';
    const disc=(radius,color)=>{g.fillStyle=color;g.beginPath();g.arc(x,y,radius,0,M*2);g.fill()};
-   const clear=overlap(x,y,r);
-   g.globalAlpha=hot?.9:clear?(jump?.47:.33):jump?.84:.7;
+   const clear=cover(x,y,r),face=cover(x,y,r*.61,true);
+   g.globalAlpha=(hot?.9:jump?.84:.7)*(1-.58*clear-.28*face);
    disc(r+4,ink);disc(r,hot?paper:tone);
    if(jump){
     disc(r-4,spent?'#65597a':hot?paper:second?'#fff39c':'#a0fff0');
     const col=spent&&!hot?'#e0d2f9':ink;
-    g.globalAlpha=.96;
+    g.globalAlpha=.96-(hot?.31:.56)*face;
     g.save();g.translate(x,y);g.rotate(-M*.5);
     chevron(19,0,1,col,6);
     if(!spent)chevron(32,0,1,second?'#e47832':'#1a927e',6);
     g.restore();
     label(second?'二段跳':name,x,y+16,second?25:31,col,'center',null,0,true)
-   }else{g.globalAlpha=.92;label(name,x,y,name.length>1?25:30,ink,'center',clear&&!hot?paper:null,clear?3:0,true)}
+   }else{
+    g.globalAlpha=.92-(hot?.36:.6)*face;
+    label(name,x,y,name.length>1?25:30,ink,'center',clear>.4&&!hot?paper:null,3,true)
+   }
   }g.restore()
  }
 
@@ -740,7 +740,7 @@ const Art=(function(){
    if(behind)ambience.src=behind.src
   }
   g.setTransform(1,0,0,1,extra,0);g.imageSmoothingEnabled=false;fill(-extra,0,W+extra*2,H,ink);
-  if(S.phase==='menu')menu();else {arena();if(S.phase==='result')result()}
+  if(S.phase==='menu'){StageArt.release();menu()}else {arena();if(S.phase==='result')result()}
   if(S.overlay){
    ui=true;if(S.overlay==='pause')pause();else if(S.overlay==='book')book();else if(S.overlay==='skins')skins();else if(S.overlay==='music')jukebox();else guide()
   }
