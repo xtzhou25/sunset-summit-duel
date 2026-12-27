@@ -23,18 +23,19 @@ function check(S,v){
  }
 }
 {
- const S=create(),center=settle(S,365),left=settle(S,128,306),right=settle(S,974,1152);
- const far=settle(S,128,1152),high=settle(S,128,1152,0,D.CEILING);
- const two=settle(S,128,1152,D.CEILING,D.CEILING);
+ const S=create(),center=settle(S,365),left=settle(S,D.LEFT,D.LEFT+D.DIST),right=settle(S,D.RIGHT-D.DIST,D.RIGHT);
+ const far=settle(S,D.LEFT,D.RIGHT),high=settle(S,D.LEFT,D.RIGHT,0,D.CEILING);
+ const two=settle(S,D.LEFT,D.RIGHT,D.CEILING,D.CEILING);
+ check(S,two);
  assert.ok(left.zoom>center.zoom&&center.zoom>far.zoom&&far.zoom>high.zoom);
  assert.ok(two.zoom>high.zoom&&py(two,0)>D.H&&py(high,0)<630);
  assert.equal(left.zoom,right.zoom);
- assert.ok(Math.abs(px(left,128)+px(right,1152)-D.W)<1);
- assert.deepEqual(settle(S,306,128),left);
- S.reduced=true;const fixed=settle(S,128,306);
+ assert.ok(Math.abs(px(left,D.LEFT)+px(right,D.RIGHT)-D.W)<1);
+ assert.deepEqual(settle(S,D.LEFT+D.DIST,D.LEFT),left);
+ S.reduced=true;const fixed=settle(S,D.LEFT,D.LEFT+D.DIST);
  for(const h of [0,240,D.CEILING]){
   S.shake=7;S.recoil=1;
-  const wide=settle(S,128,1152,h);check(S,wide);assert.deepEqual(wide,fixed)
+  const wide=settle(S,D.LEFT,D.RIGHT,h);check(S,wide);assert.deepEqual(wide,fixed)
  }
  console.log('OK symmetric pan, close/far lens, independent and joint takeoff, static reduced motion')
 }
@@ -142,7 +143,7 @@ async function paint(){
  for(let n=0;n<3;n++){
   F.mode(2);S.stage=n;F.start();tick(95);image();
   const [a,b]=S.game.p;
-  for(const [x1,x2] of [[128,306],[365,915],[128,1152],[974,1152]])
+  for(const [x1,x2] of [[D.LEFT,D.LEFT+D.DIST],[128,306],[365,915],[128,1152],[D.LEFT,D.RIGHT],[974,1152],[D.RIGHT-D.DIST,D.RIGHT]])
   for(const [h1,h2] of [[0,0],[532,0],[0,532],[517,499],[532,532],[268,242]]){
    a.x=x1;b.x=x2;a.y=h1;b.y=h2;S.age+=24;camera.update(S);
    const view=camera.view(S),sky=A.plane(view,.07),deck=A.plane(view,1);

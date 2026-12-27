@@ -203,7 +203,7 @@ const PixelLAN=(()=>{
      if(Date.now()-this.lastPacket>18000){this.leave(true,'对手已断线，请重新加入房间');return}
      this.send(['ping',Date.now()])
     },1300);
-    this.send(['ready',PROTO,this.side])
+    this.send(['ready',PROTO,this.side,'wide'])
    };
    ch.onopen=opened;
    ch.onclose=()=>{if(this.channel===ch)this.leave(true,'对手已离开房间')};
@@ -228,6 +228,8 @@ const PixelLAN=(()=>{
     if(a!==PROTO||b!==1-this.side||!this.names[1]||this.names[0]===this.names[1]){
      this.leave(true,this.names[0]===this.names[1]?'需要两个不同账号才能对战':'游戏版本不同，请两边都刷新后重试');return
     }
+    // A cached guest would drop snapshots outside the old 0..1280 range.
+    this.wide=c==='wide';
     this.connected=true;clearTimeout(this.handshake);
     if(host)this.syncChoices();
     this.event('paired');this.say('直连成功，请各选一名角色','good');return
@@ -275,7 +277,7 @@ const PixelLAN=(()=>{
    this.playId++;this.playing=true;this.over=false;this.ready=[false,false];this.reported=false;
    this.round=1;this.resetInput();
    if(!this.side)this.send(['begin',...this.choices,this.stage,this.playId,this.skins]);
-   this.event('begin',{side:this.side,stage:this.stage,names:this.names.slice(),ids:this.choices.slice(),skins:this.skins.slice()})
+   this.event('begin',{side:this.side,stage:this.stage,wide:this.wide,names:this.names.slice(),ids:this.choices.slice(),skins:this.skins.slice()})
   }
   resetInput(){
    this.pending=neutral();this.queue=[];this.lastMask=-1;this.repeat=0;this.lastInput=0

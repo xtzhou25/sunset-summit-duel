@@ -65,8 +65,9 @@ const StageArt=(()=>{
  function prop(g,im,points){
   g.save();polygon(g,points);g.drawImage(im,0,0,W,H);g.restore()
  }
- function mirror(g,paint){
-  g.save();paint(0);g.translate(W,0);g.scale(-1,1);paint(1);g.restore()
+ function mirror(g,paint,outset=0){
+  g.save();g.translate(-outset,0);paint(0);
+  g.translate(W+2*outset,0);g.scale(-1,1);paint(1);g.restore()
  }
  function sky(g,cafe){
   const c=cafe?['#3346a4','#3678d7','#4cacf1','#80d9ff','#fcf7ff']:
@@ -473,15 +474,15 @@ const StageArt=(()=>{
   });
   prop(g,im,[[584,84],[695,84],[692,100],[679,116],[657,130],[624,130],[605,119],[589,103]]);
  }
- function speakers(g,im){
+ function speakers(g,im,wing){
   mirror(g,()=>{
    prop(g,im,[[0,91],[130,91],[130,189],[164,194],[164,262],[183,265],[183,383],[191,387],
     [191,539],[0,539]]);
    rect(g,-35,-1,35,547,'#210f43');
    rect(g,-31,7,6,520,'#ff4dbe');rect(g,-17,7,4,520,'#7c70fc')
-  })
+  },wing)
  }
- function truss(g,im,roof){
+ function truss(g,im,roof,wing){
   const base=roof?'#381135':'#180c32',lit=roof?'#bc487f':'#82379c',hi=roof?'#ffa77f':'#e575d0';
   function beam(x,y,length){
    rect(g,x,y,length,9,base);rect(g,x,y+3,length,3,lit);
@@ -494,7 +495,7 @@ const StageArt=(()=>{
     }
    }
   }
-  const left=roof?-65:-34;
+  const left=(roof?-65:-34)-wing;
   mirror(g,()=>{
    rect(g,left,-164,79,179,base);rect(g,left+5,-168,5,183,lit);
    rect(g,left+73,-171,4,186,lit);
@@ -507,7 +508,12 @@ const StageArt=(()=>{
   });
   beam(left,-191,W-2*left);
   if(!roof){
-   rect(g,0,-41,W,45,'#100a28');beam(0,-41,W);rig(g,im)
+   rect(g,-wing,-41,W+2*wing,133,'#100a28');beam(-wing,-41,W+2*wing);
+   if(wing)mirror(g,()=>{
+    part(g,im,0,0,130,92,-wing,0);
+    if(wing>130)part(g,im,208,0,wing-130,92,130-wing,0)
+   });
+   rig(g,im)
   }
   mirror(g,()=>{
    for(let i=0;i<4;i++){
@@ -525,7 +531,7 @@ const StageArt=(()=>{
    if(i%2===0)disc(g,x,y+7,6,hi,2)
   }
  }
- function velvet(g,im){
+ function velvet(g,im,wing){
   mirror(g,()=>{
    g.save();g.translate(-38,0);
    prop(g,im,[[0,0],[134,0],[229,49],[228,80],[241,95],[232,122],[214,130],[201,120],
@@ -534,13 +540,14 @@ const StageArt=(()=>{
    rect(g,-29,507,189,124,'#31122f');
    for(let x=-23;x<=145;x+=24)rect(g,x,513,12,6,pink);
    g.restore()
-  })
+  },wing)
  }
- function deck(g,im,n){
+ function deck(g,im,n,extension){
   const y=[509,524,539][n],col=rim[n],panel=dark[n];
-  rect(g,-95,550,1470,323,panel);
+  const left=-95-extension,width=W-2*left,tiles=Math.ceil(extension/104);
+  rect(g,left,550,width,323,panel);
   // Front fascia is revealed under the floor on a pullback.
-  for(let i=0;i<14;i++){
+  for(let i=-tiles;i<14+tiles;i++){
    let x=-84+i*104;
    rect(g,x,691,100,126,'#150f2c');
    for(let j=0;j<3;j++)rect(g,x+5,699+j*14,90,5,'#783365');
@@ -548,12 +555,13 @@ const StageArt=(()=>{
    heart(g,x+50,765,4,col)
   }
   g.save();
-  polygon(g,[[-22,y],[1302,y],[1373,690],[-93,690]]);
-  part(g,im,0,y,W,H-y,-93,y,1466,690-y);
-  rect(g,-96,643,1472,48,gradient(g,643,48,'#16062900','#271131aa'));
+  polygon(g,[[left+73,y],[W-left-73,y],[W-left-2,690],[left+2,690]]);
+  part(g,im,0,y,W,H-y,left+2,y,width-4,690-y);
+  rect(g,left,643,width,48,gradient(g,643,48,'#16062900','#271131aa'));
   g.restore();
-  rect(g,-95,686,1470,6,col);rect(g,-95,686,1470,2,white);
+  rect(g,left,686,width,6,col);rect(g,left,686,width,2,white);
   mirror(g,()=>{
+   g.save();g.translate(-extension,0);
    polygon(g,[[-22,y],[-11,y],[-78,686],[-95,686]],panel);
    polygon(g,[[-17,y+5],[-14,y+5],[-82,685],[-89,685]],col);
    // Visible edge marks separate the play surface from the side risers.
@@ -562,7 +570,7 @@ const StageArt=(()=>{
     polygon(g,[[x,top],[x+12,top],[x+20,top+9],[x+6,top+19],[x-7,top+19],[x+7,top+9]],'#fff5cfcb')
    }
    rect(g,-91,692,29,147,panel);
-   rect(g,-81,697,4,133,col)
+   rect(g,-81,697,4,133,col);g.restore()
   })
  }
  function sideDeck(g,n){
@@ -616,8 +624,8 @@ const StageArt=(()=>{
   }
   current=null
  }
- function prepare(n,im){
-  const cafe=n===1,p={n,im};
+ function prepare(n,im,extension){
+  const cafe=n===1,p={n,im,extension};
   if(n===2){
    p.back=bake(-1040,-364,3360,1160,.5,club);
    p.sign=bake(429,139,422,187,1,emblem);
@@ -628,16 +636,19 @@ const StageArt=(()=>{
    p.back=cafe?bake(-960,216,3200,558,.5,coast):bake(-960,26,3200,746,.625,g=>city(g,im));
    p.mid=bake(-1168,383,3616,330,.625,g=>cafe?counter(g,im):railing(g))
   }
+  const wing=p.wing=cafe?0:R(extension*.75);
   p.top=cafe?bake(-626,-221,2532,802,.625,g=>arch(g,im)):
-   bake(-112,-264,1504,426,.75,g=>truss(g,im,n===0));
-  p.wings=bake(-104,-97,1488,753,.875,g=>[velvet,sweets,speakers][n](g,im));
+   bake(-112-wing,-264,1504+2*wing,426,.75,g=>truss(g,im,n===0,wing));
+  p.wings=bake(-104-wing,-97,1488+2*wing,753,.875,g=>[velvet,sweets,speakers][n](g,im,wing));
   p.riser=bake(-1610,544,4500,210,.5,g=>sideDeck(g,n));
-  p.floor=bake(-96,502,1472,360,1,g=>deck(g,im,n));
+  p.floor=bake(-96-extension,502,1472+2*extension,360,1,g=>deck(g,im,n,extension));
   p.fans=bake(0,650,1024,240,.75,crowd);
   return p
  }
- function paint(g,im,n,v,t,extra,light=false,fixed=false){
-  if(!current||current.n!==n||current.im!==im){release();current=prepare(n,im)}
+ function paint(g,im,n,v,t,extra,light=false,fixed=false,extension=Duel.EXTRA){
+  if(!current||current.n!==n||current.im!==im||current.extension!==extension){
+   release();current=prepare(n,im,extension)
+  }
   const p=current,width=W+2*extra;
   if(!light&&!fixed){compose(g,p,v,t,extra,false);return}
   // Slow compositors can blend the scenery on a two-unit pixel grid.
@@ -693,8 +704,8 @@ const StageArt=(()=>{
   enter(g,v,.82);draw(g,p.riser);draw(g,p.wings);
   if(n===0)mirror(g,()=>{
    for(let i=0;i<2;i++){
-    const x=120+i*61,y=77+i*31;
-    beam(g,x,y,x+250+cos(t*.021+i*2)*232,539,110,'#ffba86');
+    const x=120+i*61-p.wing,y=77+i*31;
+    beam(g,x,y,x+250+p.wing+cos(t*.021+i*2)*232,539,110,'#ffba86');
     star(g,x,y,6+3*sin(t*.06+i*24),white)
    }
   });

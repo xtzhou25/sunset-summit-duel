@@ -88,6 +88,32 @@ async function run(){
  b.ev('keydown','KeyA');await tick(46);b.ev('keyup','KeyA');await tick(4);seq(b);await tick(115);
  assert.equal(a.S.game.p[1].stats.best,3);assert.equal(b.S.game.p[1].stats.best,3);same();
  console.log('OK network: rejoin, guest three-hit combo mirrored by host');
+ // Walk into both extensions using real inputs. A guest still filtering
+ // snapshots at x=0/1280 would freeze here. Exercise a timed hit at range.
+ for(const c of clients)assert.equal(c.S.net.wide,true);
+ a.ev('keydown','KeyA');b.ev('keydown','KeyD');
+ for(let step=0;step<80;step++){
+  const g=a.S.game;
+  if(g.p[0].x===g.left&&g.p[1].x===g.right)break;
+  await tick(6,6)
+ }
+ a.ev('keyup','KeyA');b.ev('keyup','KeyD');await tick(6);same();
+ for(const c of clients){
+  const {game}=c.S;
+  assert.deepEqual(game.p.map(f=>f.x),[game.left,game.right]);
+  assert.equal(game.right-game.left,1536)
+ }
+ snap(b,'wide');
+ tap(b,'KeyO');await tick(64);same();
+ const status=c=>c.S.game.p[0];
+ for(const c of clients){
+  assert.equal(status(c).status,'daze');
+  assert.ok(status(c).statusTime>0&&status(c).stun>0)
+ }
+ assert.ok(Math.abs(status(a).statusTime-status(b).statusTime)<=1);
+ snap(b,'daze');await tick(56);same();
+ for(const c of clients)assert.equal(status(c).status,'');
+ console.log('OK network: both extensions, full-width guest cake, daze and release on both devices');
  async function play(who){
   let actor=clients[who],prev='';
   for(let i=0;i<2000&&a.S.phase!=='result';i++){

@@ -2,7 +2,7 @@
 // A single orthographic view for the two fighters. Positions stay in Duel
 // units. The HUD, touch pads and hit detection never enter camera space.
 const DuelCamera=(()=>{
- const {W,FLOOR,CEILING,clamp}=typeof module!=='undefined'&&module.exports?require('./fight.js'):Duel;
+ const {W,FLOOR,CEILING,LEFT,RIGHT,clamp}=typeof module!=='undefined'&&module.exports?require('./fight.js'):Duel;
  // All skins and attack poses fit 201 left/right, 351 above the foot.
  // Leave room for the centre pause button and the bottom keyboard strip.
  const MID=W/2,TOP=178,GROUND=626,HEAD=352,SIDE=208;
@@ -28,9 +28,9 @@ const DuelCamera=(()=>{
   const span=Math.abs(p.x2-p.x1);
   // Tight framing for footsies, with flat ends so pushing against a wall
   // or trading jabs doesn't continually pulse the lens.
-  const wide=curve(clamp((span-185)/840,0,1));
-  const horizontal=ending?Math.min(.968,1.23-.39*wide):1.122-.282*wide;
-  const center=MID+((p.x1+p.x2)*.5-MID)*(.72+.2*wide);
+  const wide=curve(clamp((span-185)/(RIGHT-LEFT-185),0,1));
+  const horizontal=Math.min(ending?.968:1.122,1.122-.51*wide);
+  const center=MID+((p.x1+p.x2)*.5-MID)*(.87+.13*wide);
   // See the ascent a few ticks early. Ignore low kick hops. When *both*
   // launch, pan partway up with the lower fighter instead of wasting the
   // bottom half of the screen on empty ground.

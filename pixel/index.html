@@ -38,6 +38,7 @@ body[data-view=portrait] #portrait{display:block}
 #pad .up,#pad #jumpPad{background:#6ef4dc;color:#20143b;border-color:#d4fff9;font-weight:900}
 #pad #jumpPad[data-state=ready]{font-size:clamp(12px,3.75vw,21px);background:#fff095;border-color:#fff9e4}
 #pad #jumpPad[data-state=used]{background:#66597e;color:#e1d6ff;border-color:#b9a5da}
+#pad button[aria-disabled=true],#pad .up[aria-disabled=true],#pad #jumpPad[aria-disabled=true]{background:#4d3963;color:#ddcee7;border-color:#aa83c5;opacity:.75}
 #pad #jumpPad.press,#pad button.press{background:#ffdc69;color:#311335;transform:translateY(2px)}
 body[data-view=portrait].play #pad{width:97%;display:grid;grid-template-columns:repeat(6,1fr);gap:2.4vw 1vw;place-items:center;padding:3vw 0}
 body[data-view=portrait].play #shell{width:min(var(--wide),calc(var(--high) * 0.85))}

@@ -193,47 +193,120 @@ const BattleFX=(()=>{
   if(skill)candyBurst(d,tone);
   debris(d,skill?7:big?18:11,177*size,[rim,white,tone.color,tone.hi,hot],slam)
  }
+ // Each outline is centred on the defending hand. The guard colour
+ // belongs to the defender, even when hit by a projectile from behind.
+ const shieldShapes=[
+  [[-67,-92],[-23,-65],[20,-65],[62,-92],[59,-34],[67,6],[57,41],[0,91],[-56,41],[-68,5],[-61,-35]],
+  [[0,-45],[25,-69],[55,-65],[77,-37],[77,-2],[61,33],[0,90],[-61,33],[-77,-2],[-77,-37],[-55,-65],[-25,-69]],
+  [[0,-106],[54,-62],[69,-11],[43,56],[0,108],[-43,56],[-69,-11],[-54,-62]],
+  Array.from({length:24},(_,i)=>[78*cos(i*pi/12),83*sin(i*pi/12)]),
+  [[0,-88],[52,-65],[69,-40],[69,34],[53,49],[53,65],[0,87],[-53,65],[-53,49],[-69,34],[-69,-40],[-52,-65]]
+ ];
+ function bubble(x,y,r,c){
+  p.fillStyle=c+'49';p.beginPath();p.arc(x,y,r,0,tau);p.fill();
+  ring(x,y,r,r,c,4);ring(x,y,r*.77,r*.77,white,4,3.53,4.72);
+  glint(x+r*.6,y+r*.48,r*.27,ice)
+ }
+ function crest(id,perfect){
+  const tone=cast[id],path=shieldShapes[id];
+  const enamel=p.createLinearGradient(0,-80,0,90);
+  enamel.addColorStop(0,tone.hi);enamel.addColorStop(.37,tone.color);
+  enamel.addColorStop(.52,tone.deep);enamel.addColorStop(1,ink);
+  for(const [scale,c] of [[1.04,ink],[1,perfect?sun:tone.deep],[.93,perfect?white:tone.hi],[.86,enamel]]){
+   p.save();p.scale(scale,scale);poly(path,c);p.restore()
+  }
+  if(id===0){
+   for(const side of [-1,1]){
+    p.save();p.scale(side,1);
+    poly([[31,-56],[56,-78],[52,-41]],'#ffb8e8');
+    for(let j=0;j<3;j++)shard(48,j*13-11,(j-1)*.29,33,3,ice);
+    p.restore()
+   }
+  }else if(id===1){
+   for(const side of [-1,1])glint(48*side,-35,16,white);
+   gem(0,59,12,sun)
+  }else if(id===2){
+   for(let side of [-1,1]){
+    p.save();p.scale(side,1);
+    poly([[0,-86],[41,-51],[52,-5],[0,85],[17,-7]],'#bdffff88');
+    gem(0,side*68,14,ice);p.restore()
+   }
+  }else if(id===3){
+   ring(0,0,58,64,white,7,3.39,4.58);
+   for(let [x,y,r] of [[53,-51,20],[-57,48,16],[72,-17,11]])bubble(x,y,r,tone.hi)
+  }else{
+   p.fillStyle=cream;p.fillRect(-57,21,114,9);p.fillRect(-44,40,88,6);
+   for(let i=-3;i<=3;i++){
+    const x=i*16,y=-43+Math.abs(i)*3;
+    p.fillStyle=cream;p.beginPath();p.arc(x,y,11,0,tau);p.fill();
+    p.fillRect(x-6,y,12,i%2?12:21)
+   }
+   gem(0,-61,14,rose)
+  }
+  p.save();
+  const k=id===4?.86:1;
+  p.scale(k,k);candy(id);p.restore();
+  glint(-41,-51,13,white);glint(36,43,8,cream)
+ }
  function shield(d,broken=false){
-  const perfect=d.type==='parry',t=d.age/d.life;
+  const perfect=d.type==='parry',t=d.age/d.life,id=d.defender,tone=cast[id];
   if(broken){
    p.save();p.globalAlpha=sat(1.4-t*2);
-   for(let i=0;i<9;i++){
+   for(let i=0;i<10;i++){
     const a=i*2.39,r=54+t*122;
-    p.save();p.translate(cos(a)*r*.62,sin(a)*r);p.rotate(a+3*t);
-    poly([[-6,-25],[15,-17],[19,21],[-12,3]],blue);
-    poly([[-4,-22],[13,-15],[16,15],[-9,3]],aqua);p.restore()
+    p.save();p.translate(cos(a)*r*.67,sin(a)*r+93*t*t);p.rotate(a+3*t);
+    poly([[-6,-25],[15,-17],[19,21],[-12,3]],tone.deep);
+    poly([[-4,-22],[13,-15],[16,15],[-9,3]],tone.color);
+    shard(0,-10,-1.96,26,4,tone.hi,white);p.restore()
    }
    p.restore();return
   }
   const r=1-(1-t)**3;
   p.save();p.globalAlpha=sat(3*(1-t));
-  glow(0,0,perfect?149:105,aqua,.7);
-  p.save();p.scale(.84+.2*r,.81+.23*r);
-  // Faceted curved shield. Its brightest edge faces the incoming strike.
-  const hex=[[6,-111],[40,-68],[48,47],[5,109],[-33,58],[-45,-45]];
-  poly(hex,'#253398db');p.scale(.93,.94);poly(hex,perfect?cream:aqua);
-  p.scale(.86,.92);poly(hex,'#3b65d5');
-  poly([[6,-111],[-45,-45],[-33,58],[5,109],[-7,1]],'#65d9fe');
-  poly([[6,-111],[40,-68],[-7,1]],ice);
-  poly([[-7,1],[40,-68],[48,47],[5,109]],'#477bfb');
-  poly([[-45,-45],[6,-111],[-7,1]],'#a4ffff');
-  ring(0,0,68,123,white,5,2.24,4.08);
-  p.restore();
+  glow(0,0,perfect?162:129,tone.color,.68);
+  p.save();p.scale(.75+.17*r,.82+.15*r);
+  crest(id,perfect);p.restore();
   if(perfect){
    for(let j of [-1,1]){
     p.save();p.scale(j,1);
-    ribbon(0,0,63+r*70,76+r*70,-1.32+t,1.27+t,14*(1-t),aqua);
-    for(let i=0;i<3;i++)gem((55+r*58)*cos(i*.62-.64),(72+r*65)*sin(i*.62-.64),12*(1-t),cream);
+    ribbon(0,0,71+r*70,81+r*70,-1.32+t,1.27+t,14*(1-t),aqua);
+    for(let i=0;i<3;i++)gem((63+r*58)*cos(i*.62-.64),(72+r*65)*sin(i*.62-.64),12*(1-t),cream);
     p.restore()
    }
-   glint(-19,0,61*(1-t),white);
+   glint(-58,0,61*(1-t),white);
    shard(-21,0,-.69,318*(1-t),6,cream,white)
   }
   for(let i=0;i<7;i++){
    const a=1.85+i*.43,radius=(31+r*89)*(.75+.32*(i%2));
-   shard(-27+cos(a)*radius,sin(a)*radius,a,(1-t)*(i%2?49:24),6*(1-t),i%2?white:aqua,ice)
+   shard(-42+cos(a)*radius,sin(a)*radius,a,(1-t)*(i%2?49:24),6*(1-t),i%2?white:tone.color,tone.hi)
   }
-  glint(-36,0,39*(1-t),white);p.restore()
+  glint(-61,0,31*(1-t),white);p.restore()
+ }
+ // A translucent back layer signals guard before impact. A neutral
+ // retreat far from danger should never cover the character in a dome.
+ function guard(g,f,other,shots,t,mild){
+  if(!f.blocked&&!f.blocking)return;
+  const near=Math.abs(other.x-f.x)<356;
+  if(!f.blocked&&!near&&f.walking&&!shots.some(q=>q.i!==f.i&&Math.abs(q.x-f.x)<344))return;
+  const tone=cast[f.id],h=f.crouch?111:162,w=f.crouch?124:139;
+  stamp(g,f.x,FLOOR-h+6,f.face,189,205,()=>{
+   p.globalAlpha=f.blocked?.96:.63;
+   p.fillStyle=tone.color+'3f';p.beginPath();p.ellipse(0,0,w,h,0,0,tau);p.fill();
+   ring(0,0,w,h,tone.deep,12);ring(0,0,w,h,tone.hi,6);
+   ring(0,0,w-9,h-11,tone.color,5,-1.38,1.22);
+   ring(0,0,w+7,h+8,white,5,-1.16,-.41);
+   if(mild)return;
+   const time=t*.043;
+   for(let i=0;i<6;i++){
+    const a=time+i*pi/3,x=(w+7)*cos(a),y=(h+7)*sin(a);
+    if(f.id===0)ring(0,0,w+17,h+15,tone.color,4,a,a+.56);
+    if(f.id===1)petal(x,y,11,cream);
+    else if(f.id===2)gem(x,y,11,ice);
+    else if(f.id===3)bubble(x,y,9+3*sin(2*a),tone.hi);
+    else if(f.id===4)shard(x,y,a+.48,19,6,i%2?rose:cream,white);
+    else glint(x,y,11,white)
+   }
+  })
  }
  // Air jump opens like a pair of little wings with a horizontal take-off ring.
  function wings(d,tone){
@@ -315,9 +388,9 @@ const BattleFX=(()=>{
   if(e.type==='fire'&&f.id===4)return;
   const guard=e.type==='parry'||e.type==='block',air=e.type==='jump'&&e.y>0;
   const under=!air&&['jump','land','dash','rise','encore','fire'].includes(e.type);
-  const x=guard?victim.x-e.dir*76:e.x,y=guard?FLOOR-(victim.crouch?83:132):FLOOR-(e.type==='encore'?154:e.y||0);
+  const x=guard?victim.x-e.dir*92:e.x,y=guard?FLOOR-(victim.crouch?83:132):FLOOR-(e.type==='encore'?154:e.y||0);
   const big=e.type==='clash'||e.type==='slam'||!!e.crushed||!!e.super||e.dmg>=12;
-  S.fx.push({type:e.type,id:f.id,i:f.i,x,y,dir:e.dir||1,name:e.name,super:!!e.super,
+  S.fx.push({type:e.type,id:f.id,defender:victim.id,i:f.i,x,y,dir:e.dir||1,name:e.name,super:!!e.super,
    crushed:e.crushed,big,age:0,life:air?23:life,air,under})
  }
  function draw(g,d,reduced,f,other){
@@ -332,7 +405,7 @@ const BattleFX=(()=>{
    if(reduced){
     p.globalAlpha=1-d.age/d.life;
     if(d.air)ring(0,0,63,11,tone.hi,7);
-    else if(guard)ring(0,0,31,66,d.type==='parry'?white:aqua,8,1.77,4.56);
+    else if(guard){p.scale(.69,.69);crest(d.defender,d.type==='parry')}
     else if(hit)glint(0,0,d.big?45:30,d.crushed?rose:sun);
     else petal(0,0,25,rose);
    }else if(hit)shock(d,tone,d.big);
@@ -420,6 +493,18 @@ const BattleFX=(()=>{
    }
    disk(-4,-4,3,2,'#ffadc6');box(-5,-6,3,2,white);box(-7,-4,2,3,cream);
    box(2,-5,3,1,'#ffbdd0');box(0,1,1,4,cream);box(-1,2,3,1,cream)
+  }else if(id===2){
+   // Twin narrow sky-blue ribbons and a crystal centre.
+   for(const side of [-1,1]){
+    p.save();p.scale(side,1);
+    poly([[1,0],[8,1],[12,13],[7,11],[5,15]],ink);
+    poly([[2,1],[7,2],[10,11],[7,9],[5,12]],'#67daff');
+    poly([[0,-3],[12,-10],[16,-8],[16,6],[12,9],[0,4]],ink);
+    poly([[1,-2],[12,-8],[14,-7],[14,5],[12,7],[1,3]],'#71dcff');
+    poly([[3,-2],[12,-6],[14,-5],[12,-3],[3,0]],white);
+    poly([[3,1],[11,1],[12,5]],'#3887dd');p.restore()
+   }
+   gem(0,0,7,ink,ice);gem(0,0,5,white,rose)
   }else if(id===3){
    for(const [r,c] of [[9,ink],[8,'#bf3569'],[7,'#ff6995']]){
     for(const d of [-1,1])disk(d*4,0,r,r+1,c);disk(0,4,r-1,r-1,c)
@@ -449,6 +534,128 @@ const BattleFX=(()=>{
    box(-3,-21,9,3,ink);box(1,-22,4,3,'#247966');box(0,-21,3,1,'#a1f188')
   }
   p.restore()
+ }
+ function emblem(id,x,y,size){
+  p.save();p.translate(x,y);p.scale(size,size);candy(id);p.restore()
+ }
+ // Keep impairments anchored to the body, not to the hit spark. The
+ // static variants preserve the shape and colour without pulsing or orbiting.
+ function status(g,f,t,mild){
+  if(f.hold){
+   const age=f.hold.age;
+   if(age<10||age>=30||mild)return;
+   const u=(age-10)/20;
+   // The two ribbons meet at a blue bow before the charm's tumble.
+   stamp(g,f.x,FLOOR-97,1,169,103,()=>{
+    p.globalAlpha=sat(u*5)*sat((1-u)*4);
+    const r=128-36*u,k=sat(u*2);
+    for(const side of [-1,1]){
+     p.save();p.scale(side,1);
+     ribbon(0,0,r,31,pi,pi-k*pi/2,12,side<0?rose:aqua);
+     ring(0,0,r-6,24,cream,4,pi-k*pi/2,pi);
+     glint(r*cos(pi-k*pi/2),26*sin(pi-k*pi/2),11,white);p.restore()
+    }
+    if(k===1)emblem(2,0,26,.64)
+   });
+   return
+  }
+  const key=f.status;
+  if(!key)return;
+  const clock=mild?0:t,fade=mild?1:sat(f.statusTime/9);
+  const y=FLOOR-f.y;
+  if(key==='seal'){
+   // A crossed paw seal emits pairs of sound waves beside the shoulder.
+   stamp(g,f.x-f.face*118,y-(f.crouch?100:172),1,94,90,()=>{
+    p.globalAlpha=fade;
+    glow(0,0,72,cast[0].deep,.69);
+    for(const side of [0,pi])for(let j=0;j<2;j++){
+     const r=51+(clock*1.45+14*j)%28;
+     ring(0,0,r,r,cast[0].hi,4,side-.58,side+.58)
+    }
+    ring(0,0,43,43,ink,12);ring(0,0,43,43,cast[0].color,6);
+    emblem(0,0,0,.73);
+    shard(0,0,-.81,119,10,ink);shard(0,0,-.81,116,6,rose,white)
+   })
+  }else if(key==='root'){
+   // The golden ankle chain closes on a heart-shaped lock.
+   stamp(g,f.x,y-37,1,157,86,()=>{
+    p.globalAlpha=fade;
+    ring(0,26,112,14,cast[1].deep,10);ring(0,26,112,14,sun,5);
+    for(let side of [-1,1]){
+     p.save();p.scale(side,1);
+     for(let j=0;j<6;j++){
+      const x=28+j*15,v=4-23*(j/5)**2;
+      ring(x,v,12,j%2?5:8,ink,9,0,tau,-.1*j);
+      ring(x,v,12,j%2?5:8,j%2?cream:sun,5,0,tau,-.1*j)
+     }
+     glint(110,-25,12+4*sin(clock*.36+side),cream);p.restore()
+    }
+    glow(0,0,58,sun,.68);
+    ring(0,-14,18,23,ink,14,pi,tau);ring(0,-14,18,23,sun,8,pi,tau);
+    emblem(1,0,6,.72);p.fillStyle=ink;p.fillRect(-6,-4,12,12);p.fillRect(-3,5,6,10)
+   })
+  }else if(key==='slow'){
+   // Clinging peach soda bubbles rise from the feet.
+   stamp(g,f.x,y-58,-f.face,161,124,()=>{
+    p.globalAlpha=fade;
+    for(let j=0;j<8;j++){
+     const u=((clock+13*j)%54)/54,side=j%2?1:-1;
+     const x=side*(48+47*u+13*cos(6*u+j)),v=49-113*u;
+     p.globalAlpha=fade*(1-u*.74);
+     bubble(x,v,10+(j%3)*7+4*sin(u*pi),j%3?cast[3].color:cast[3].hi)
+    }
+    p.globalAlpha=fade;
+    bubble(87,16,38,cast[3].color);emblem(3,87,18,.59)
+   })
+  }else if(key==='daze'){
+   // A little dollop and three five-pointed stars, below the HUD limit.
+   stamp(g,f.x,y-305,1,149,66,()=>{
+    p.globalAlpha=fade;
+    ring(0,0,107,17,'#a44730',7);ring(0,0,107,17,sun,4);
+    for(let j=0;j<3;j++){
+     const a=clock*.145+j*tau/3;
+     p.save();p.translate(106*cos(a),18*sin(a)-5);p.rotate(a*.42);
+     for(const [r,c] of [[27,ink],[21,j===1?cream:sun],[12,white]]){
+      poly(Array.from({length:10},(_,k)=>{
+       const rad=k%2?r*.49:r,angle=k*pi/5-pi/2;
+       return [cos(angle)*rad,sin(angle)*rad]
+      }),c)
+     }
+     p.restore()
+    }
+    emblem(4,0,23,.62)
+   })
+  }
+ }
+ // Signed slide speed follows the impacted body even on a 30 Hz guest.
+ // Keep streaks behind the silhouette, and skid sparks down at shoe level.
+ function slide(g,f,t){
+  const speed=Math.abs(f.slide),dir=Math.sign(f.slide);
+  if(speed<4||f.stun&&f.stun===f.stunTime)return;
+  const tone=cast[f.id],force=sat((speed-4)/22);
+  if(f.stun){
+   const slope=clamp(-f.vy/speed,-.32,.27);
+   stamp(g,f.x-dir*112,FLOOR-f.y-133,dir,158,155,()=>{
+    p.globalAlpha=.45+.43*force;
+    for(let i=0;i<5;i++){
+     const phase=((t+3*i)%9)/9,x=26-55*phase;
+     const y=(i-2)*38+slope*(x-112);
+     const len=(66+(i%2)*60+34*phase)*force;
+     shard(x,y,slope,len,3+i%2*3,tone.color,white);
+     if(i%2)glint(x-len*.62,y-slope*len*.62,force*(12-6*phase),tone.hi)
+    }
+   })
+  }
+  if(f.y>16)return;
+  stamp(g,f.x-dir*55,FLOOR-18,dir,131,57,()=>{
+   for(let j=0;j<4;j++){
+    const u=((t+2*j)%9)/9;
+    const x=29-u*(77+speed),y=10-29*u*(j%2?.65:1);
+    p.globalAlpha=.8*(1-u)*sat(speed/12);
+    shard(x,y,-.21,32+u*49,9-6*u,tone.hi,white);
+    glint(x-16,y-12,9-6*u,cream)
+   }
+  })
  }
  function halo(g,f,reduced){
   if(f.act!=='charm'||f.age<HeartMove.protectedAt||f.age>HeartMove.catchAt)return;
@@ -556,5 +763,5 @@ const BattleFX=(()=>{
    glint(0,0,9+k*23,f.boost?sun:tone.color);glint(0,0,3+k*17,white)
   })
  }
- return {add,draw,strike,shot,gather,halo}
+ return {add,draw,strike,shot,gather,halo,slide,guard,status}
 })();

@@ -50,7 +50,7 @@
   // Only solo CPU rounds draw independently. Never overwrite the manual stage
   // used by practice, local versus, the tour and the room host.
   S.arena=S.mode===0?rand(3):(S.stage+S.leg)%3;
-  S.game=Duel.make(S.next[0],S.next[1],{practice:S.mode===3,seed:rand(0x7fffffff),level:S.level});
+  S.game=Duel.make(S.next[0],S.next[1],{legacy:S.net?.wide===false,practice:S.mode===3,seed:rand(0x7fffffff),level:S.level});
   if(S.mode===3&&S.next[0]===2){S.game.p[0].x=465;S.game.p[1].x=815}
   S.grey=[100,100];S.wait=[0,0];S.fx=[];S.shake=S.light=S.encore=0;
   change(skip?'fight':'count');if(skip)S.age=180;
@@ -96,7 +96,7 @@
   received=data.serial;
   if(S.round!==data.round){
    S.round=data.round;client.round=data.round;client.resetInput();S.fx=[];S.shake=S.light=S.encore=0;
-   S.game=Duel.make(...S.next)
+   S.game=Duel.make(...S.next,{legacy:!S.net.wide})
   }
   const g=S.game;
   if(S.phase!==data.phase){
@@ -117,7 +117,7 @@
  function networkEvent(ev,p){
   switch(ev){
    case 'begin':
-    S.lobby=false;S.net={side:p.side,names:p.names,skins:p.skins||[0,0],ms:pingMs,votes:[false,false]};
+    S.lobby=false;S.net={side:p.side,wide:p.wide!==false,names:p.names,skins:p.skins||[0,0],ms:pingMs,votes:[false,false]};
     S.next=p.ids;S.stage=p.stage;S.mode=4;S.leg=0;S.side=p.side;S.notice=null;
     serial=received=0;queuedFX=[];commence();sendState(true);break;
    case 'status':
@@ -418,33 +418,37 @@
  }
  function cues(){
   const g=S.game;
+  if(!g.events.length)return;
+  const view=DuelCamera.view(S);
   for(const e of g.events){
    const f=g.p[e.i??0],target=g.p[1-f.i],x=e.x??f.x,y=FLOOR-(e.y??0);
+   const pos=e.type==='swish'||e.type==='wait'?f.x:x;
+   const soundX=clamp(view.x+view.zoom*pos,0,W);
    BattleFX.add(S,e);
    switch(e.type){
     case 'hit':{
      const big=e.dmg>=12||e.crushed||e.super;
-     FX.play('hit',e.dmg,x);jolt(e,big?7:3);
-     const edge=target.x<200||target.x>W-200;
-     const px=target.x+e.dir*(edge?32:144),py=FLOOR-target.y-(edge?346:284);
+     FX.play('hit',e.dmg,soundX);jolt(e,big?7:3);
+     const edge=target.x<g.left+72||target.x>g.right-72;
+     const px=target.x+e.dir*(edge?32:144),py=FLOOR-target.y-(target.status==='daze'?397:edge||target.slide||target.status?357:284);
      tag((e.crushed?'破防  ':e.counter?'反击  ':'')+'−'+e.dmg,px,py,e.crushed?'#ff8992':'#ffe673',big?40:32,target.i);
      break
     }
     case 'block':case 'parry':
-     FX.play(e.type,0,x);jolt(e,e.type==='parry'?4:2);
+     FX.play(e.type,0,soundX);jolt(e,e.type==='parry'?4:2);
      if(e.type==='parry')tag('精准防御',target.x,FLOOR-350,'#91ffff',29,target.i);
      break;
-    case 'clash':FX.play('clash',0,x);jolt(e,5);break;
+    case 'clash':FX.play('clash',0,soundX);jolt(e,5);break;
     case 'jump':case 'land':case 'dash':
-     FX.play(e.type==='jump'&&e.y>0?'airJump':e.type,f.id,x);break;
-    case 'seal':FX.play('seal',f.id,x);break;
-    case 'charm':if(e.success)FX.play('charm',f.id,x);else if(S.mode===3)tag('未命中',x,y-96,'#e9dbff',21);break;
+     FX.play(e.type==='jump'&&e.y>0?'airJump':e.type,f.id,soundX);break;
+    case 'seal':FX.play('seal',f.id,soundX);break;
+    case 'charm':if(e.success)FX.play('charm',f.id,soundX);else if(S.mode===3)tag('未命中',x,y-96,'#e9dbff',21);break;
     case 'caught':tag('魅惑',x-e.i*24,y-118,'#ffabda',32,target.i);break;
-    case 'slam':FX.play('hit',e.dmg,x);jolt(e,7);tag('−'+e.dmg,x-e.dir*65,y-178,'#ffdc68',39,target.i);break;
-    case 'fire':FX.play('fire',f.id,x);break;
-    case 'encore':FX.play('encore',f.id,x);S.encore=47;S.encoreSide=e.i;S.light=5;break;
-    case 'wait':if(!S.wait[e.i])FX.play('wait',0,x);S.wait[e.i]=32;break;
-    case 'swish':FX.play('swish',e.name==='spin'||e.name==='heavy'?1:0,f.x);break;
+    case 'slam':FX.play('hit',e.dmg,soundX);jolt(e,7);tag('−'+e.dmg,x-e.dir*65,y-178,'#ffdc68',39,target.i);break;
+    case 'fire':FX.play('fire',f.id,soundX);break;
+    case 'encore':FX.play('encore',f.id,soundX);S.encore=47;S.encoreSide=e.i;S.light=5;break;
+    case 'wait':if(!S.wait[e.i])FX.play('wait',0,soundX);S.wait[e.i]=32;break;
+    case 'swish':FX.play('swish',e.name==='spin'||e.name==='heavy'?1:0,soundX);break;
     case 'end':
      if(g.winner>=0)S.wins[g.winner]++;
      for(const f of g.p)summate(S.totals[f.i],f.stats);
@@ -489,10 +493,14 @@
   console.error(e)
  }
  let last=0,accum=0,drawn=-Infinity;
- const jumpPad=$('jumpPad');
- function updateJumpPad(){
+ const jumpPad=$('jumpPad'),portraitButtons=document.querySelectorAll('#pad button');
+ function updateTouchState(){
   if(!jumpPad||!S.display.portrait||!active())return;
   const f=S.game.p[S.net?.side||0],state=f.airReady?'ready':f.y?'used':'ground';
+  for(const b of portraitButtons){
+   const locked=String(Duel.locked(f,b.dataset.key));
+   if(b.getAttribute('aria-disabled')!==locked)b.setAttribute('aria-disabled',locked)
+  }
   if(jumpPad.dataset.state!==state){
    jumpPad.dataset.state=state;
    jumpPad.textContent=state==='ready'?'二段跳':'跳'
@@ -522,7 +530,7 @@
    accum+=Math.min(150,Math.max(0,now-last));last=now;
    let dt=1000/60;while(accum>=dt){tick();accum-=dt}
    const gap=S.lobby?30:S.overlay?6:S.phase==='menu'||S.phase==='result'?2:1;
-   if(paint||S.time-drawn>=gap){updateJumpPad();Art.frame(S,F);drawn=S.time;paint=false}
+   if(paint||S.time-drawn>=gap){updateTouchState();Art.frame(S,F);drawn=S.time;paint=false}
    requestAnimationFrame(frame)
   }catch(err){fatal(err)}
  }

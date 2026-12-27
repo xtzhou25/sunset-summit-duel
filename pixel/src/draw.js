@@ -236,7 +236,7 @@ const Art=(function(){
  }
 
  function stage(view){
-  StageArt.paint(g,imgs[scenes[S.arena]],S.arena,view,clock,extra,S.lightScenery,S.reduced)
+  StageArt.paint(g,imgs[scenes[S.arena]],S.arena,view,clock,extra,S.lightScenery,S.reduced,S.game.left===Duel.LEFT?Duel.EXTRA:0)
  }
  function meter(x,y,w,h,r,c1,c2,flip=false){let a=R(clamp(r,0,1)*w),sx=x+(flip?w-a:0);
   fill(x,y,w,h,'#100b22');fill(sx,y,a,h,c2);fill(sx,y,a,R(h*.65),c1);fill(sx,y,a,Math.max(2,R(h*.18)),'#ffeedd65')
@@ -264,18 +264,28 @@ const Art=(function(){
     const hx=(left?x+w-16:x+16)+(left?-34:34)*q;
     heart(hx,30,4,ink,false);heart(hx,30,3,q<S.wins[i]?gold:'#61466e',q<S.wins[i])
    }
-   const ready=f.pop>=100,stored=f.cd===0||ready;
+   const state=S.phase==='fight'?(f.hold?'charm':f.status):'';
+   const sealed=state==='seal',ready=f.pop>=100&&!sealed,stored=(f.cd===0||ready)&&!sealed;
+   if(state){
+    const cue=Duel.statuses[state],remaining=f.hold?cue.time-f.hold.age:f.statusTime;
+    const tint=cast[game.p[1-i].id],bw=S.net?124:160,bx=left?x+76:x+w-76-bw;
+    panel(bx,10,bw,36,'#251537',tint.color,2,2);
+    label(cue.name,bx+10,26,22,tint.hi,'left',null,0,true);
+    label((Math.ceil(remaining/6)/10).toFixed(1)+'s',bx+bw-9,26,20,paper,'right');
+    fill(bx+4,40,R((bw-8)*remaining/cue.time),4,tint.color)
+   }
    let sx=left?119-extra:933+extra;
    panel(sx,100,228,42,'#1d1437e8',ready?gold:'#3a2853',2,2);
    meter(sx+5,133,218,5,f.pop/100,gold,'#ff9131',!left);
-   const cd=stored?'就绪':(f.cd/60).toFixed(1)+'s';
+   const cd=sealed?'封技中':stored?'就绪':(f.cd/60).toFixed(1)+'s';
    label(ready?'安可！':a.skill,sx+11,117,20,ready?gold:a.color,'left',null,0,true);
    label(cd,sx+215,117,20,stored?'#fff6c4':'#d2bae4','right');
    if(S.net){
-    const user=Array.from(S.net.names[i]),title=user.length>10?user.slice(0,9).join('')+'…':user.join('');
-    label(title,left?x+94:x+w-94,30,20,tone,left?'left':'right',ink,4,true)
+    const user=Array.from(S.net.names[i]),limit=state?Math.min(10,5+Math.floor(extra/20)):10;
+    const offset=state?208:94,title=user.length>limit?user.slice(0,limit-1).join('')+'…':user.join('');
+    label(title,left?x+offset:x+w-offset,30,20,tone,left?'left':'right',ink,4,true)
    }
-   if(S.wait[i]>0)label('冷却中',sx+112,162,18,dim,'center',ink,4);
+   if(S.wait[i]>0&&!sealed)label('冷却中',sx+112,162,18,dim,'center',ink,4);
    if(f.combo>1&&f.chainTime>0){word(f.combo+' HIT',i?1114:166,202,42,gold);label(f.chain+' 伤害',i?1114:166,242,21,paper,'center',ink,5)}
   }
   const center=S.mode===3?'∞':String(Math.ceil(game.clock/60)).padStart(2,'0');
@@ -341,9 +351,10 @@ const Art=(function(){
   }
   const col=cast[f.id].color;
   if(!result&&!S.reduced&&f.dash){for(let j=2;j>0;j--){g.save();g.globalAlpha=.13*(3-j);sprite(f.id,x-f.dashDir*30*j,y,3,f.face,clip,frame);g.restore()}}
-  if(!result&&!S.reduced&&!f.hold&&f.pop>=100){
+  if(!result&&!S.reduced&&!f.hold&&f.pop>=100&&!Duel.locked(f,'cast')){
    for(let i=0;i<10;i++){const q=decor[i+f.i*20],v=(clock*.021+q.p)%1;pixStar(x+(q.s-.5)*206,y-v*246,4+Math.sin(v*M)*4,gold)}
   }
+  if(S.phase==='fight'&&!S.reduced&&f.slide)BattleFX.slide(g,f,S.game.tick);
   if(!result)BattleFX.halo(g,f,S.reduced);
   if(!result)BattleFX.strike(g,f,S.reduced);
   const flash=!result&&!S.reduced&&f.flash&&S.fx.some(d=>d.i!==f.i&&d.age<3&&(d.type==='hit'||d.type==='slam'));
@@ -351,6 +362,7 @@ const Art=(function(){
   if(!result&&f.act==='charm')HeartArt.drawing(g,x,y,f.face,f.age,f.boost,f.whiff,S.reduced);
   if(!result&&f.broken>0)for(let s=0;s<3;s++)pixStar(x+Math.sin(clock*.08+s*2.1)*56,y-232+Math.cos(clock*.08+s*2.1)*16,9,gold);
   if(!result)BattleFX.gather(g,f,S.reduced);
+  if(S.phase==='fight'&&(f.status||f.hold))BattleFX.status(g,f,S.game.tick,S.reduced);
   if(!S.clean&&S.phase==='fight'&&S.age<116&&f.y<8&&!f.hold&&!f.act&&S.game.p[1-f.i].y<80){
    let tag=S.net?(f.i===S.net.side?'我方':'对手'):f.i?(S.mode===2?'2P':S.mode===3?'陪练':'CPU'):'1P';
    const z=view.zoom,py=view.y+z*(y-348)-26;
@@ -435,7 +447,7 @@ const Art=(function(){
   const who=firstOnTop?[1,0]:[0,1];
   if(S.phase==='fight')for(let f of game.p){
    if(!S.clean&&((f.act==='charm'&&f.age<=HeartMove.catchAt)||(S.mode===3&&S.boxes&&f.id===2&&!f.hold))){
-    const range=f.act==='charm'?HeartMove.reach(f):(f.pop>=100?HeartMove.boostRange:HeartMove.range),x1=f.x,x2=clamp(f.x+f.face*range,0,W);
+    const range=f.act==='charm'?HeartMove.reach(f):(f.pop>=100?HeartMove.boostRange:HeartMove.range),x1=f.x,x2=clamp(f.x+f.face*range,game.left-128,game.right+128);
     const lo=Math.min(x1,x2),wd=Math.abs(x2-x1);
     fill(lo,FLOOR-4,wd,10,'#491444b9');fill(lo,FLOOR-1,wd,5,'#ff98b8');
     for(let n=7;n<wd;n+=30)fill(lo+n,FLOOR,10,3,paper);
@@ -443,6 +455,7 @@ const Art=(function(){
     heart(x2,FLOOR-13,3,ink,false);heart(x2,FLOOR-14,2,pink)
    }
   }
+  if(S.phase==='fight')for(const f of game.p)BattleFX.guard(g,f,game.p[1-f.i],game.shots,game.tick,S.reduced);
   for(const d of S.fx)if(d.under)BattleFX.draw(g,d,S.reduced);
   for(let i of who){
    const f=game.p[i];
@@ -523,7 +536,12 @@ const Art=(function(){
    const clear=cover(x,y,r),face=cover(x,y,r*.61,true);
    g.globalAlpha=(hot?.9:jump?.84:.7)*(1-.58*clear-.28*face);
    disc(r+4,ink);disc(r,hot?paper:tone);
-   if(jump){
+   if(Duel.locked(f,id)){
+    const tint=cast[S.game.p[1-f.i].id];
+    disc(r-3,'#3b2a52');g.strokeStyle=tint.color;g.lineWidth=6;g.beginPath();
+    g.arc(x,y,r-6,-M*.5,2*M*f.statusTime/Duel.statuses[f.status].time-M*.5);g.stroke();
+    label(Duel.statuses[f.status].name,x,y,24,tint.hi,'center',ink,3,true)
+   }else if(jump){
     disc(r-4,spent?'#65597a':hot?paper:second?'#fff39c':'#a0fff0');
     const col=spent&&!hot?'#e0d2f9':ink;
     g.globalAlpha=.96-(hot?.31:.56)*face;
@@ -603,9 +621,9 @@ const Art=(function(){
   });
   fill(683,148,3,417,'#56396b');
   let tips=[
-   ['连招','贴身按两次 J，再接 L 或 O。','蹲下按 K 扫腿，连按方向也能冲刺。'],
+   ['连招与击退','贴身按 J、J、L 击退，也可改接 O。','蹲下按 K 扫腿，连按方向也能冲刺。'],
    ['防御','按住后退挡正面来招，蹲防挡扫腿。','快命中时再后退，可触发精准防御。'],
-   ['安可','攻击和受击都能积攒金色应援条。','蓄满后按 O 强化专属技，无需等冷却。'],
+   ['安可与状态','攻防积攒金条，满条按 O 无视冷却。','血条上方显示状态，图鉴可查效果。'],
    ['二段跳与换边','左侧上推或右手点跳，空中可再跳。','空中按左右越过对手，也可以折返。']
   ];
   tips.forEach(([a,b,d],i)=>{
@@ -627,6 +645,9 @@ const Art=(function(){
   shadow(918,378,153);sprite(k,918,390,1.83,1,'intro',Math.floor(clock/8)%10);
   label('战斗风格',488,352,19,dim,'left');label(a.art,488,391,27,a.color,'left');
   fill(485,428,594,3,'#674c89');label('O    '+a.skill,488,465,26,gold,'left',null,0,true);
+  const effect=Duel.statuses[a.effect];
+  panel(675,447,168,37,ink,a.color,2,2);
+  label(effect.name+'  '+(effect.time/60).toFixed(1)+'s',759,465,21,a.hi,'center',null,0,true);
   label(a.tip,488,512,23,paper,'left');
   small('prev',483,566,124,49,'上一个',()=>F.browse(-1));small('next',961,566,124,49,'下一个',()=>F.browse(1));
   for(let i=0;i<5;i++)heart(710+i*36,589,3,i===k?a.color:'#695386',i===k);

@@ -32,30 +32,41 @@ const assert=require('node:assert/strict'),host=require('./host.cjs');
  for(const mild of [false,true])for(const boost of [false,true])for(let i=0;i<5;i++){
   S.reduced=mild;
   const [a,b]=scene(i,i===2?340:520,boost);tap('KeyO');
+  let observed=false;
   for(let t=0;t<166;t++){
    tick();
    if(t%5===0||S.game.events.length)paint();
+   if(b.status||b.hold){
+    observed=true;
+    assert.equal(b.hold?'charm':b.status,D.cast[i].effect)
+   }
    for(const q of S.game.shots)if(!q.delay){
     const [x,y]=D.wake(q,0);
     assert.ok(Math.abs(x)<.01&&Math.abs(y)<.01,'wake detached at '+q.id)
    }
   }
+  assert.ok(observed&&!b.status&&!b.statusTime&&!b.hold);
   assert.equal(a.stats.skill,1);assert.equal(a.stats.hits,1);
   assert.equal(b.life,100-[12,13,18,14,17][i]-(boost?(i===2?8:9):0));
   assert.equal(S.fx.length,0);assert.equal(S.shake,0)
  }
  console.log('OK all five normal and powered casts in full and reduced motion, including clean-up');
  S.reduced=false;
- for(const type of ['block','parry','crush','ko']){
-  const [,b]=scene(0,178);
+ for(let i=0;i<5;i++)for(const type of ['block','parry','crush','ko']){
+  const [,b]=scene(i,178);
   if(type==='crush')b.guard=2;
   if(type==='ko')b.life=4;
   tap('KeyL');
   for(let t=0;t<118;t++){
    if(type!=='ko'&&t===(type==='parry'?13:0))ev('keydown','ArrowRight');
    tick();
-   if(t===15&&type==='crush')assert.ok(S.fx.some(e=>e.type==='hit'&&e.crushed));
-   if(t%3===0)paint()
+   if(t===15&&type!=='ko'){
+    const d=S.fx.find(e=>e.type===(type==='crush'?'hit':type));
+    assert.equal(d.defender,b.id);
+    if(type==='crush')assert.ok(d.crushed);
+    paint();S.reduced=true;paint();S.reduced=false
+   }
+   if(t%3===0&&!i||i&&t>=12&&t<40&&t%4===0)paint()
   }
   ev('keyup','ArrowRight');
   if(type==='ko')assert.equal(S.phase,'finish')

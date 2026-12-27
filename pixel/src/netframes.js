@@ -1,6 +1,7 @@
 'use strict';
 // Compact host snapshots. Fighter IDs and stage belong to the negotiated match, never an input packet.
 const NetFrames=(()=>{
+ const {LEFT,RIGHT,statuses}=typeof module!=='undefined'&&module.exports?require('./fight.js'):Duel;
  const phases=['count','fight','finish','result'];
  const attrs='x y vx vy face life guard shield cd pop age stun stunTime dash dashDir stride blocked broken landing combo chainTime flash chain lastDmg'.split(' ');
  // Append flags without changing field positions or packet size.
@@ -14,16 +15,28 @@ const NetFrames=(()=>{
  const real=x=>Math.round((x||0)*100)/100;
  const actNames=[null,'jab','cross','heavy','kick','spin','sweep','dive','cast','charm'];
  function fighter(f){
-  let h=f.hold;
-  return [attrs.map(k=>real(f[k])),toggles.reduce((v,key,i)=>v+(f[key]?(1<<i):0),0),actNames.indexOf(f.act),
-      h?[h.age,h.owner,h.damage,h.dir,real(h.origin),+h.boost]:null,stat(f.stats)]
+  const h=f.hold;
+  const row=[attrs.map(k=>real(f[k])),toggles.reduce((v,key,i)=>v+(f[key]?(1<<i):0),0),actNames.indexOf(f.act),
+      h?[h.age,h.owner,h.damage,h.dir,real(h.origin),+h.boost]:null,stat(f.stats)];
+  // Optional, so idle snapshots keep their old size. Only the host brakes
+  // or expires a status. Guests paint the supplied speed and clock.
+  if(f.slide||f.status)row.push([real(f.slide),f.status,f.statusTime]);
+  return row
  }
  function apply(data){
   if(!Array.isArray(data))return;
-  const [coords,flags,move,hold,stats]=data;
+  const [coords,flags,move,hold,stats,motion]=data;
   if(!numbers(coords,attrs.length)||!Number.isInteger(flags)||!Number.isInteger(move)||move<0||move>=actNames.length||!numbers(stats,statKeys.length))return;
   const f=mapBack(attrs,coords);
-  if(![1,-1].includes(f.face)||f.x<0||f.x>1280||f.y<0||f.y>650||f.life<0||f.life>100||f.guard<0||f.guard>100||f.pop<0||f.pop>100||!Number.isInteger(f.age)||f.age>90||f.age<0||f.stride<0)return;
+  if(![1,-1].includes(f.face)||f.x<LEFT||f.x>RIGHT||f.y<0||f.y>650||f.life<0||f.life>100||f.guard<0||f.guard>100||f.pop<0||f.pop>100||!Number.isInteger(f.age)||f.age>90||f.age<0||f.stride<0)return;
+  f.slide=0;f.status='';f.statusTime=0;
+  if(motion!==undefined){
+   if(!Array.isArray(motion)||motion.length!==3)return;
+   const [speed,key,time]=motion;
+   if(!allowed(speed)||Math.abs(speed)>40||!Number.isInteger(time))return;
+   if(key===''?time!==0:(!['seal','root','slow','daze'].includes(key)||time<1||time>statuses[key].time))return;
+   f.slide=speed;f.status=key;f.statusTime=time
+  }
   f.act=actNames[move];f.stats=mapBack(statKeys,stats);f.hold=null;
   toggles.forEach((k,i)=>f[k]=!!(flags&(1<<i)));
   if(hold!==null){
