@@ -81,7 +81,7 @@ function storage(){const map=new Map();return {getItem(k){return map.get(k)},set
  assert.equal(info().id,1);assert.equal(info().state,'playing');
  assert.deepEqual(m.decoded,[3,1]);assert.deepEqual(m.fetches,html?[]:['menu',1]);
  let p=m.plays.at(-1);approx(p.loopStart,.24);approx(p.loopEnd,60.24);approx(p.offset,.24);
- pass('first gesture unlocks audio, stage 2 only, exact loop interval');
+ pass('retry after a blocked confirmation, stage 2 only, exact loop interval');
  m.ctx.currentTime=63.55;approx(info().at,3.55);
  key('Escape');assert.equal(S.overlay,'pause');assert.equal(info().state,'paused');approx(p.stopped,63.60);
  m.ctx.currentTime=74;key('KeyV');await next();assert.equal(S.overlay,'music');approx(info().at,0);
@@ -113,12 +113,28 @@ function storage(){const map=new Map();return {getItem(k){return map.get(k)},set
  pass('pin, volume, storage, untrimmed MP3 decoder and automatic stage mode');
  F.volume(-5);key('Enter');assert.equal(info().state,'paused');F.volume(3);await next();assert.equal(info().state,'playing');
  F.home();
- const title=sound(),t=await host({audio:title.audio,mobile:true}),now=()=>t.app.Music.info();
- await next();assert.equal(t.app.Music.tracks.length,3);assert.deepEqual(title.fetches,['menu']);
+ const title=sound(),t=await host({audio:title.audio,mobile:true,welcome:true,html}),now=()=>t.app.Music.info();
+ const dialog=t.document.getElementById('welcome'),ok=t.document.getElementById('welcomeOk');
+ await next();assert.equal(t.app.Music.tracks.length,3);assert.deepEqual(title.fetches,html?[]:['menu']);
+ assert.equal(dialog.hidden,false);assert.equal(t.document.activeElement,ok);
+ assert.equal(t.document.getElementById('shell').inert,true);
+ t.key('KeyD');t.key('KeyV');t.key('Escape');t.window.events.pointerup({button:0});
+ t.point('pointerdown',1,1);t.point('pointerup',1,1);t.window.events.blur();t.window.events.focus();await next();
+ assert.equal(dialog.hidden,false);assert.equal(t.S.next[0],1);assert.equal(t.S.overlay,null);
+ assert.equal(title.ctx,undefined);assert.equal(now().state,'paused');assert.equal(title.plays.length,0);
+ ok.events.click();assert.equal(title.resumes,1);ok.events.click();await next();
+ assert.equal(dialog.hidden,true);assert.equal(t.document.getElementById('shell').inert,false);
+ assert.equal(t.document.activeElement,t.document.getElementById('arena'));assert.equal(t.S.phase,'menu');
  assert.equal(now().state,'playing');assert.equal(title.plays.length,1);
  title.ctx.currentTime=2;t.point('pointerdown',1,1);t.point('pointerup',1,1);await next();
  assert.equal(title.plays.length,1);approx(now().at,2);
- pass('automatic playback on entry, one menu loop survives the first gesture');
+ pass('welcome blocks unrelated input and audio until OK, starts exactly one menu loop');
+ for(const k of ['Enter','NumpadEnter','Space']){
+  const input=sound(),w=await host({audio:input.audio,welcome:true});
+  w.key(k);await next();assert.equal(w.S.phase,'menu');assert.equal(w.S.overlay,null);
+  assert.equal(w.document.getElementById('welcome').hidden,true);assert.deepEqual(input.plays.map(p=>p.buffer.index),[3])
+ }
+ pass('keyboard confirmation never starts a match');
  assert.equal(now().id,t.app.Music.menu);assert.equal(now().state,'playing');
  assert.deepEqual(title.decoded,[3]);approx(title.plays[0].loopEnd,.24+lengths[3]);title.ctx.currentTime=lengths[3]*2+6.7;
  for(const k of ['KeyD','KeyC','ArrowRight','Enter','KeyG','Escape','KeyH','Escape'])t.key(k);
@@ -129,7 +145,7 @@ function storage(){const map=new Map();return {getItem(k){return map.get(k)},set
  t.key('Enter');await next();assert.equal(now().id,1);approx(now().at,0);
  title.ctx.currentTime+=5;t.F.home();await next();approx(now().at,8.7);
  t.key('Enter');await next();approx(now().at,0);t.F.home();await next();
- assert.equal(title.fetches.filter(id=>id==='menu').length,1);
+ assert.equal(dialog.hidden,true);assert.equal(title.fetches.filter(id=>id==='menu').length,html?0:1);
  pass('menu loops through selection, resumes after preview and fresh matches');
  const blocked=sound({blocked:true}),touch=await host({audio:blocked.audio,mobile:true});
  await next();assert.equal(touch.app.Music.info().state,'suspended');
@@ -141,10 +157,12 @@ function storage(){const map=new Map();return {getItem(k){return map.get(k)},set
  assert.equal(letterbox.app.Music.info().state,'playing');assert.equal(margin.plays.length,1);
  for(const [field,value] of [['mute',true],['music',0]]){
   const muted=sound(),saved=storage();saved.setItem('sunset-pixel.v1.'+field,JSON.stringify(value));
-  const initial=await host({audio:muted.audio,storage:saved});await next();
+  const initial=await host({audio:muted.audio,storage:saved,welcome:true});await next();
+  assert.equal(initial.document.getElementById('welcomeMusic').hidden,true);
+  initial.document.getElementById('welcomeOk').events.click();await next();
   assert.equal(muted.ctx,undefined);assert.deepEqual(muted.fetches,[]);assert.equal(initial.app.Music.info().state,'paused')
  }
- pass('autoplay blocked until tap, including margins, saved mute or zero volume prevents preloading');
+ pass('tap to retry after a blocked resume, saved mute or zero volume prevents preloading');
  t.F.volume(-5);assert.equal(now().state,'paused');title.ctx.currentTime+=10;t.F.volume(3);approx(now().at,8.7);
  t.key('KeyM');assert.equal(now().state,'paused');title.ctx.currentTime+=3;t.key('KeyM');approx(now().at,8.7);
  t.document.hidden=true;t.document.events.visibilitychange();assert.equal(now().state,'paused');
@@ -185,18 +203,19 @@ function storage(){const map=new Map();return {getItem(k){return map.get(k)},set
  const silent=await host();silent.key('Enter');silent.tick(90);assert.equal(silent.S.phase,'fight');
  pass('failed decode can be retried, game works with no Web Audio');
  const share=sound();share.audio.location={search:'?music=3'};
- const opened=await host({audio:share.audio,html});assert.equal(opened.S.overlay,'music');assert.equal(opened.S.disc,2);
+ const opened=await host({audio:share.audio,html,welcome:true});assert.equal(opened.S.overlay,'music');assert.equal(opened.S.disc,2);
+ assert.equal(opened.document.getElementById('welcome').hidden,true);
  assert.equal(share.ctx,undefined);assert.equal(share.fetches.length,0);opened.key('Enter');await next();
  assert.equal(opened.app.Music.info().state,'playing');assert.deepEqual(share.decoded,[2]);assert.equal(opened.S.fixed,-1);
  opened.key('Escape');assert.equal(opened.S.overlay,null);assert.equal(opened.S.phase,'menu');
  pass('shared track opens silently, first gesture plays just that track without pinning it');
- const phone=sound({blocked:true}),session={type:'auto'},store=storage();let created=0;
+ const phone=sound(),session={type:'auto'},store=storage();let created=0;
  phone.audio.navigator={userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',audioSession:session};
  phone.audio.Audio=class{constructor(){created++}};
- const ios=await host({audio:phone.audio,mobile:true,html,storage:store});
- assert.equal(session.type,'auto');assert.equal(phone.ctx.state,'suspended');
- ios.point('pointerdown',1,1);ios.point('pointerup',1,1);await next();
- assert.equal(phone.sessionAtOpen,'auto');assert.equal(session.type,'playback');assert.equal(created,0);
+ const ios=await host({audio:phone.audio,mobile:true,html,storage:store,welcome:true});
+ assert.equal(session.type,'auto');assert.equal(phone.ctx,undefined);
+ ios.document.getElementById('welcomeOk').events.click();await next();
+ assert.equal(phone.sessionAtOpen,'playback');assert.equal(session.type,'playback');assert.equal(created,0);
  assert.equal(phone.voiceFetch,html?0:1);assert.equal(phone.voiceDecodes,1);
  ios.key('KeyM');assert.equal(session.type,'auto');
  const muted=sound();muted.audio.navigator=phone.audio.navigator;
@@ -206,7 +225,7 @@ function storage(){const map=new Map();return {getItem(k){return map.get(k)},set
  ios.key('KeyV');await next();assert.equal(ios.app.Music.info().state,'playing');
  ios.window.events.pagehide();assert.equal(session.type,'auto');assert.equal(ios.app.Music.info().state,'paused');
  phone.ctx.state='interrupted';ios.window.events.pageshow();
- assert.equal(session.type,'playback');assert.equal(phone.resumes,3);assert.equal(ios.app.Music.info().state,'playing');
+ assert.equal(session.type,'playback');assert.equal(phone.resumes,2);assert.equal(ios.app.Music.info().state,'playing');
  ios.document.hidden=true;ios.document.events.visibilitychange();ios.window.events.focus();assert.equal(session.type,'auto');
  ios.document.hidden=false;ios.document.events.visibilitychange();assert.equal(session.type,'playback');
  session.type='ambient';ios.key('Escape');assert.equal(session.type,'playback');
@@ -219,8 +238,8 @@ function storage(){const map=new Map();return {getItem(k){return map.get(k)},set
   play(){if(++this.tries===1)return Promise.reject(Error('requires touch-up'));this.paused=false;return Promise.resolve()}
   pause(){this.paused=true}
  };
- const old=await host({mobile:true,audio:legacy.audio});assert.equal(carriers.length,0);
- old.point('pointerdown',0,0);await next();old.point('pointerup',0,0);await next();
+ const old=await host({mobile:true,audio:legacy.audio,welcome:true});assert.equal(carriers.length,0);
+ old.document.getElementById('welcomeOk').events.click();await next();old.point('pointerdown',0,0);await next();old.point('pointerup',0,0);await next();
  assert.equal(carriers.length,1);const el=carriers[0];
  assert.equal(el.paused,false);assert.equal(el.loop,true);assert.equal(el.tries,2);
  const pcm=Buffer.from(el.src.split(',')[1],'base64');

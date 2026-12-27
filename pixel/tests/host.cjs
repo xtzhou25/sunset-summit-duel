@@ -3,12 +3,14 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 const src=file=>fs.readFileSync(path.resolve(root,file),'utf8');
-module.exports=async function host({paint=false,html=null,mobile=false,audio=null,storage=null}={}){
+module.exports=async function host({paint=false,html=null,mobile=false,audio=null,storage=null,welcome=false}={}){
  let state=null,handlers=null,loadDone,loadFail,render=null,next,time=5000,errors=[];
  const loaded=new Promise((ok,bad)=>{loadDone=ok;loadFail=bad});
  const canv=paint?require('@napi-rs/canvas'):null;
  const base=()=>({style:{},dataset:{},events:{},classList:{add(){},remove(){},toggle(){}},addEventListener(type,fn){const prev=this.events[type];this.events[type]=prev?(...a)=>{prev(...a);fn(...a)}:fn},setAttribute(k,v){this[k]=v},setPointerCapture(){},getBoundingClientRect:()=>({width:1280,height:720,left:0,top:0})});
  const nodes={arena:base(),portrait:base(),boot:base(),note:base(),shell:base(),loading:base(),body:base()};
+ nodes.welcome={...base(),hidden:true};nodes.welcomeMusic=base();nodes.welcomeOk=base();
+ for(const node of [nodes.arena,nodes.welcomeOk])node.focus=()=>{document.activeElement=node};
  const window=Object.assign(base(),{innerWidth:mobile?910:1280,innerHeight:mobile?512:720});
  if(audio)Object.assign(window,audio);
  const canvas=paint?canv.createCanvas(1280,720):null;
@@ -33,6 +35,8 @@ module.exports=async function host({paint=false,html=null,mobile=false,audio=nul
  render=app.Art.frame;if(!paint)app.Art.load=async()=>{};
  app.Art.frame=(s,f)=>{state=s;handlers=f};
  app.go();await loaded;
+ // Most gameplay tests begin on the character screen after the initial click.
+ if(!welcome&&!nodes.welcome.hidden)nodes.welcomeOk.events.click();
  function tick(n=1,stepMs=1000/60+.00001){for(let i=0;i<n;i++){time+=stepMs;next(time);if(errors.length)throw errors[0]}}
  tick();
  const ev=(type,code)=>window.events[type]({code,preventDefault(){}});

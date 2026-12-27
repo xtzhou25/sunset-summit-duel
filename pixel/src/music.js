@@ -16,7 +16,7 @@ async function readGameSound(key,extension,signal){
   return res.arrayBuffer()
 }
 async function decodeGameSound(ctx,key,extension,signal,cache){
-  const bytes=cache?.[key]||await readGameSound(key,extension,signal);
+  const bytes=(cache&&await cache[key])||await readGameSound(key,extension,signal);
   if(signal?.aborted)return null;
   // decodeAudioData takes ownership of its input. Keep only a compressed menu copy
   // between visits, instead of retaining another 34 MiB mono PCM buffer in combat.
@@ -32,6 +32,10 @@ const Music=(()=>{
  // MIRUGUMI is separate from the three records that can be pinned to a stage.
  const menu=tracks.length,menuCache={};
  const loops=[...tracks,{name:'MIRUGUMI',bpm:135,frames:8874667}];
+ // Fetch compressed bytes during loading without opening an audio session.
+ function preloadMenu(){
+  menuCache.menu??=readGameSound('menu','mp3').catch(()=>null)
+ }
  const duration=id=>loops[id].frames/48000;
  const slots={menu:{id:menu,at:0},battle:{id:-1,at:0},preview:{id:-1,at:0}};
  const levels=[0,.095,.155,.235,.34,.50];
@@ -131,5 +135,5 @@ const Music=(()=>{
   return {id:selected(),state:failed===selected()&&failed>=0?'error':!playing?'paused':!ctx?'unsupported':
     ctx.state!=='running'?'suspended':source?'playing':'loading',at:position()}
  }
- return {tracks,menu,duration,attach,prepare,set,seek,duck,info}
+ return {tracks,menu,duration,attach,preloadMenu,prepare,set,seek,duck,info}
 })();

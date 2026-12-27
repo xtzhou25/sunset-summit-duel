@@ -25,17 +25,15 @@
  let edges=[{},{}],actions=[[],[]],tap=[{},{}],lastActive=0,ready=false,touchJoy=null,prior=null,paint=true;
  const active=()=>S.phase==='fight'||S.phase==='count';
  function change(phase){if(phase==='menu')S.camera=null;S.phase=phase;S.age=0;if(phase==='count')S.rang=false;S.overlay=null;prior=null;release();paint=true;refreshPad()}
- let blurred=false,menuPrimed=false;
+ const welcomeMusic=!S.mute&&S.music&&!!(window.AudioContext||window.webkitAudioContext);
+ let blurred=false,welcoming=!S.overlay;
  const battleTrack=()=>S.fixed>=0?S.fixed:S.phase==='menu'?S.stage:S.arena;
  function score(){
   const audible=!S.mute&&!blurred&&!document.hidden;
   if(S.overlay==='music')Music.set('preview',S.disc,audible&&S.preview,S.music);
   else if(S.phase==='menu'){
-   // Decode in parallel with the scenery. Start at the first visible menu frame.
-   if(!menuPrimed&&audible&&S.music){
-    menuPrimed=true;FX.arm(false);Music.prepare(Music.menu)
-   }
-   Music.set('menu',Music.menu,ready&&audible,S.music)
+   if(welcoming&&welcomeMusic&&audible)Music.preloadMenu();
+   Music.set('menu',Music.menu,ready&&!welcoming&&audible,S.music)
   }
   else Music.set('battle',active()||S.phase==='finish'?battleTrack():-1,audible&&!S.overlay,S.music)
  }
@@ -303,8 +301,22 @@
    if(!S.net&&key==='Enter'&&S.phase==='count')S.age=RoundIntro.frames-1
   }else if(!S.net&&S.phase==='finish'&&ok)S.age=124
  }
+ // Keep audio unlock synchronous with the confirmation gesture, including on iOS.
+ function confirmWelcome(){
+  if(!ready||!welcoming)return;
+  welcoming=false;
+  if(welcomeMusic)FX.arm();
+  $('welcome').hidden=true;$('shell').inert=false;$('portrait').disabled=false;
+  canvas.focus({preventScroll:true});score()
+ }
+ $('welcomeOk').addEventListener('click',confirmWelcome);
  window.addEventListener('keydown',e=>{
   if(!ready||S.lobby||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+  if(welcoming){
+   if(e.code==='Tab'){e.preventDefault();$('welcomeOk').focus()}
+   if(['Enter','NumpadEnter','Space'].includes(e.code)){e.preventDefault();if(!e.repeat)confirmWelcome()}
+   return
+  }
   let key=e.code;if(!p1[key]&&!p2[key]&&!/^(Tab|Space|Escape|Backspace|NumpadEnter|Enter|Key[MHFPGRQETBNVC])$/.test(key))return;
   e.preventDefault();if(e.repeat)return;FX.arm();
   if(active()&&!S.overlay&&(p1[key]||p2[key])){
@@ -338,9 +350,9 @@
   S.display=next;S.touch=next.mobile;
   refreshPad();paint=true
  },text=>{S.notice={text,until:S.time+155};paint=true});
- // A tap on the loading screen or letterbox also counts on gesture-only browsers.
+ // After confirmation a tap on the letterbox can resume an interrupted session.
  window.addEventListener('pointerup',e=>{
-  if(e.target!==canvas&&S.phase==='menu'&&!S.overlay&&!S.lobby&&S.music&&e.button===0)FX.arm()
+  if(ready&&!welcoming&&e.target!==canvas&&S.phase==='menu'&&!S.overlay&&!S.lobby&&S.music&&e.button===0)FX.arm()
  });
  $('portrait').addEventListener('click',F.layout);
  function xy(e){
@@ -356,7 +368,7 @@
   if(j.dy>=-15)j.up=false
  }
  function pointerStart(e){
-  if(!ready||S.lobby||e.button>0)return;
+  if(!ready||welcoming||S.lobby||e.button>0)return;
   e.preventDefault();FX.arm();
   const id=e.pointerId,el=e.currentTarget,key=el.dataset.key;
   display.contact(e.pointerType)
@@ -374,7 +386,7 @@
   paint=true
  }
  function pointerEnd(e){
-  if(e.type==='pointerup'&&ready&&!S.lobby)FX.arm();
+  if(e.type==='pointerup'&&ready&&!welcoming&&!S.lobby)FX.arm();
   const id=e.pointerId,pt=points.get(id);points.delete(id);
   if(touchJoy===id){touchJoy=null;S.joy=null}
   if(pt?.key&&pt.el&&![...points.values()].some(p=>p.el===pt.el))pt.el.classList.remove('press');
@@ -403,6 +415,7 @@
      actions={...dirs,punch:p(2),kick:p(0),heavy:p(3),spin:p(1),cast:p(5)||p(7),dash:p(4)||p(6),pause:p(9)};
    const old=padHistory.get(pad.index)||{},pressed=k=>actions[k]&&!old[k];
    padHistory.set(pad.index,actions);
+   if(welcoming){if(pressed('kick')||pressed('pause'))confirmWelcome();return}
    if(!active()||S.overlay){
     for(let [k,code] of Object.entries({left:'ArrowLeft',right:'ArrowRight',up:'ArrowUp',low:'ArrowDown',kick:'Enter',spin:'Escape',dash:'Tab',cast:'KeyE',punch:'KeyH',heavy:'KeyC',pause:S.overlay?'Escape':'Enter'}))if(pressed(k)){FX.arm();uiKey(code);break}
    }else if(pressed('pause'))F.pause();
@@ -556,6 +569,12 @@
   if(count>0)last=now
  },80);
  Art.load().then(()=>{
-  $('boot').style.display='none';ready=true;refreshPad();Art.frame(S,F);requestAnimationFrame(frame)
+  $('boot').style.display='none';ready=true;refreshPad();Art.frame(S,F);
+  if(welcoming){
+   $('shell').inert=true;$('portrait').disabled=true;
+   $('welcomeMusic').hidden=!welcomeMusic;
+   $('welcome').hidden=false;$('welcomeOk').focus({preventScroll:true})
+  }
+  requestAnimationFrame(frame)
  }).catch(fatal)
 })();
